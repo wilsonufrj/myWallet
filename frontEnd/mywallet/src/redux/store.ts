@@ -3,6 +3,7 @@ import type { AnyAction } from '@reduxjs/toolkit'
 import homeSlice from '../pages/Home/homeSlice'
 import authReducer from '../pages/Login/authSlice'
 import carteiraReducer from '../pages/Carteira/carteiraSlice'
+import metasReducer from '../pages/Metas/metasSlice'
 import { logout, sessionExpired } from '../pages/Login/authSlice'
 import { setSessionExpiredHandler } from '../services/api'
 
@@ -10,6 +11,7 @@ const reducers = combineReducers({
   home: homeSlice,
   auth: authReducer,
   carteira: carteiraReducer,
+  metas: metasReducer,
 });
 
 const reducer = (state: ReturnType<typeof reducers> | undefined, action: AnyAction) => {

@@ -30,4 +30,18 @@ public final class TestData {
         return new Transaction(3L, LocalDate.of(2026, 12, 3), "Grocery store", 120F, 1, false,
                 Bank.NUBANK, PaymentMethod.PIX, Status.UNPAID, "Wilson", month(), TransactionType.DEBIT);
     }
+
+    public static Goal goal() {
+        Goal goal = new Goal();
+        goal.setId(4L);
+        goal.setTitle("Reserva de emergência");
+        goal.setDescription("Guardar 6 meses de despesas");
+        goal.setYear(2026);
+        goal.setPeriod(GoalPeriod.ANNUAL);
+        goal.setTargetAmount(new java.math.BigDecimal("12000.00"));
+        goal.setCurrentAmount(new java.math.BigDecimal("3000.00"));
+        goal.setStatus(GoalStatus.IN_PROGRESS);
+        goal.setOwner(user());
+        return goal;
+    }
 }

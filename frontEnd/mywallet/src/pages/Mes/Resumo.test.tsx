@@ -89,6 +89,9 @@ describe('Resumo (Balanço, Planilhas e Rateio)', () => {
         expect(await screen.findByRole('heading', { name: 'Novo gasto' })).toBeInTheDocument();
 
         const gastoDialog = screen.getByRole('complementary', { name: 'Novo gasto' });
+        const responsavelInput = within(gastoDialog).getByLabelText(/Responsável/i);
+        expect(responsavelInput.tagName).toBe('INPUT');
+        fireEvent.change(responsavelInput, { target: { value: 'Maria' } });
         fireEvent.change(within(gastoDialog).getByLabelText(/Descrição/i), { target: { value: 'Supermercado' } });
         const gastoValorInput = within(gastoDialog).getByLabelText(/Valor/i);
         fireEvent.focus(gastoValorInput);
@@ -100,7 +103,9 @@ describe('Resumo (Balanço, Planilhas e Rateio)', () => {
         await waitFor(() => {
             expect(store.getState().home.planilhas.gastos).toHaveLength(1);
         });
+        expect(store.getState().home.planilhas.gastos[0].responsavel).toBe('Maria');
         expect(within(gastosSection).getByText('Supermercado')).toBeInTheDocument();
+        expect(within(gastosSection).getByText('Maria')).toBeInTheDocument();
 
         // Switch to Rateio tab and toggle payment status
         fireEvent.click(screen.getByRole('tab', { name: /Rateio/i }));
@@ -115,5 +120,148 @@ describe('Resumo (Balanço, Planilhas e Rateio)', () => {
         await waitFor(() => {
             expect(store.getState().home.planilhas.gastos[0].status).toBe('Pago');
         });
+    });
+
+    it('loads month transactions from API into Balanço, Planilhas, and Rateio', async () => {
+        (api.get as jest.Mock).mockResolvedValueOnce({
+            data: {
+                uuid: 'month-2',
+                name: 'Fevereiro',
+                year: 2026,
+                wallet: { uuid: 'wallet-1' },
+                transactions: [
+                    {
+                        uuid: 'tx-1',
+                        date: '2026-02-05',
+                        description: 'Salary',
+                        amount: 5000,
+                        installments: 1,
+                        income: true,
+                        bank: 'ITAU',
+                        paymentMethod: 'PIX',
+                        status: 'PAID',
+                        responsiblePerson: 'Admin',
+                        transactionType: 'CREDIT',
+                    },
+                    {
+                        uuid: 'tx-2',
+                        date: '2026-02-08',
+                        description: 'Groceries',
+                        amount: 350,
+                        installments: 1,
+                        income: false,
+                        bank: 'NUBANK',
+                        paymentMethod: 'CARD',
+                        status: 'PAID',
+                        responsiblePerson: 'Admin',
+                        transactionType: 'DEBIT',
+                    },
+                    {
+                        uuid: 'tx-3',
+                        date: '2026-02-12',
+                        description: 'Savings',
+                        amount: 600,
+                        installments: 1,
+                        income: false,
+                        bank: 'ITAU',
+                        paymentMethod: 'PIX',
+                        status: 'UNPAID',
+                        responsiblePerson: 'Gabrielle',
+                        transactionType: 'INVESTMENT',
+                    },
+                ],
+            },
+        });
+
+        const { store } = renderResumo();
+
+        expect(await screen.findByRole('heading', { name: 'Fevereiro' })).toBeInTheDocument();
+        expect(screen.getByText('3 lançamentos registrados')).toBeInTheDocument();
+
+        expect(store.getState().home.planilhas.ganhos).toHaveLength(1);
+        expect(store.getState().home.planilhas.gastos).toHaveLength(2);
+        expect(store.getState().home.balanco.ganhosMes).toBe(5000);
+        expect(store.getState().home.balanco.gasto).toBe(950);
+        expect(store.getState().home.balanco.saldoInvestimentoMes).toBe(600);
+        expect(store.getState().home.balanco.saldoAtual).toBe(4050);
+
+        fireEvent.click(screen.getByRole('tab', { name: /Planilhas/i }));
+        const ganhosSection = screen.getByRole('region', { name: 'Ganhos' });
+        const gastosSection = screen.getByRole('region', { name: 'Gastos' });
+        expect(within(ganhosSection).getByText('Salary')).toBeInTheDocument();
+        expect(within(gastosSection).getByText('Groceries')).toBeInTheDocument();
+        expect(within(gastosSection).getByText('Savings')).toBeInTheDocument();
+        expect(within(gastosSection).getByText('Admin')).toBeInTheDocument();
+        expect(within(gastosSection).getByText('Gabrielle')).toBeInTheDocument();
+    });
+
+    it('requires confirmation before deleting ganhos and gastos transactions', async () => {
+        (api.get as jest.Mock).mockResolvedValueOnce({
+            data: {
+                uuid: 'month-3',
+                name: 'Março',
+                year: 2026,
+                wallet: { uuid: 'wallet-1' },
+                transactions: [
+                    {
+                        uuid: 'tx-1',
+                        date: '2026-03-05',
+                        description: 'Freelance',
+                        amount: 1200,
+                        installments: 1,
+                        income: true,
+                        bank: 'ITAU',
+                        paymentMethod: 'PIX',
+                        status: 'PAID',
+                        responsiblePerson: 'Admin',
+                        transactionType: 'CREDIT',
+                    },
+                    {
+                        uuid: 'tx-2',
+                        date: '2026-03-08',
+                        description: 'Aluguel',
+                        amount: 1800,
+                        installments: 1,
+                        income: false,
+                        bank: 'NUBANK',
+                        paymentMethod: 'PIX',
+                        status: 'UNPAID',
+                        responsiblePerson: 'Admin',
+                        transactionType: 'DEBIT',
+                    },
+                ],
+            },
+        });
+
+        const { store } = renderResumo();
+        expect(await screen.findByRole('heading', { name: 'Março' })).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('tab', { name: /Planilhas/i }));
+
+        // Ganho: cancel then confirm
+        fireEvent.click(screen.getByRole('button', { name: 'Excluir ganho Freelance' }));
+        let dialog = await screen.findByRole('dialog');
+        expect(within(dialog).getByText('Excluir ganho')).toBeInTheDocument();
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(store.getState().home.planilhas.ganhos).toHaveLength(1);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Excluir ganho Freelance' }));
+        dialog = await screen.findByRole('dialog');
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Excluir' }));
+        await waitFor(() => expect(store.getState().home.planilhas.ganhos).toHaveLength(0));
+
+        // Gasto: cancel then confirm
+        fireEvent.click(screen.getByRole('button', { name: 'Excluir gasto Aluguel' }));
+        dialog = await screen.findByRole('dialog');
+        expect(within(dialog).getByText('Excluir gasto')).toBeInTheDocument();
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(store.getState().home.planilhas.gastos).toHaveLength(1);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Excluir gasto Aluguel' }));
+        dialog = await screen.findByRole('dialog');
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Excluir' }));
+        await waitFor(() => expect(store.getState().home.planilhas.gastos).toHaveLength(0));
     });
 });

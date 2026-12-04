@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Sidebar } from "primereact/sidebar";
 import { InputTextarea } from "primereact/inputtextarea";
+import { InputText } from "primereact/inputtext";
 import { InputNumber } from "primereact/inputnumber";
 import { Button } from "primereact/button";
 import { Dropdown } from "primereact/dropdown";
@@ -31,14 +32,6 @@ const BANCOS: IDropdown[] = [
     { name: 'Caixa', code: 'Caixa' },
 ];
 
-const RESPONSAVEIS: IDropdown[] = [
-    { name: 'Wilson', code: 'Wilson' },
-    { name: 'Gabrielle', code: 'Gabrielle' },
-    { name: 'Terezinha', code: 'Terezinha' },
-    { name: 'Jocimar', code: 'Jocimar' },
-    { name: 'Caio', code: 'Caio' },
-];
-
 const TIPOS_GASTO: IDropdown[] = [
     { name: 'Débito', code: 'Debito' },
     { name: 'Crédito', code: 'Crédito' },
@@ -64,7 +57,7 @@ const TransacaoGastosDialog: React.FC<IPropsTransacaoGastosDialog> = ({
     const dispatch = useAppDispatch();
     const isEditing = Boolean(transacao?.id);
 
-    const [responsavel, setResponsavel] = useState<string>(transacao?.responsavel || 'Wilson');
+    const [responsavel, setResponsavel] = useState<string>(transacao?.responsavel || '');
     const [tipoGasto, setTipoGasto] = useState<string>(transacao?.tipoGasto || 'Debito');
     const [data, setData] = useState<Date>(() => parseDate(transacao?.data));
     const [valor, setValor] = useState<number | null>(
@@ -77,7 +70,7 @@ const TransacaoGastosDialog: React.FC<IPropsTransacaoGastosDialog> = ({
 
     useEffect(() => {
         if (!dialogState) return;
-        setResponsavel(transacao?.responsavel || 'Wilson');
+        setResponsavel(transacao?.responsavel || '');
         setTipoGasto(transacao?.tipoGasto || 'Debito');
         setData(parseDate(transacao?.data));
         setValor(typeof transacao?.valor === 'number' ? transacao.valor : null);
@@ -93,8 +86,8 @@ const TransacaoGastosDialog: React.FC<IPropsTransacaoGastosDialog> = ({
 
     const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        if (!responsavel) {
-            setError('Selecione o responsável pelo gasto.');
+        if (!responsavel.trim()) {
+            setError('Informe o responsável pelo gasto.');
             return;
         }
         if (!tipoGasto) {
@@ -111,7 +104,7 @@ const TransacaoGastosDialog: React.FC<IPropsTransacaoGastosDialog> = ({
         }
         dispatch(adicionarEditarGastos({
             id: transacao?.id || 0,
-            responsavel,
+            responsavel: responsavel.trim(),
             tipoGasto,
             data: data.toISOString(),
             descricao: descricao.trim(),
@@ -186,14 +179,12 @@ const TransacaoGastosDialog: React.FC<IPropsTransacaoGastosDialog> = ({
                             <label htmlFor="gasto-responsavel" className="transaction-field-label">
                                 Responsável<span className="transaction-field-required" aria-hidden="true">*</span>
                             </label>
-                            <Dropdown
-                                inputId="gasto-responsavel"
+                            <InputText
+                                id="gasto-responsavel"
                                 value={responsavel}
-                                onChange={(e) => setResponsavel(e.value)}
-                                options={RESPONSAVEIS}
-                                optionLabel="name"
-                                optionValue="code"
-                                placeholder="Selecione"
+                                onChange={(e) => setResponsavel(e.target.value)}
+                                placeholder="Ex.: Wilson, Gabrielle"
+                                required
                             />
                         </div>
 

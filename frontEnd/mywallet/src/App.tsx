@@ -14,6 +14,7 @@ import Login from './pages/Login/Login';
 import Carteira from './pages/Carteira/Carteira';
 import Mes from './pages/Mes/Mes';
 import Resumo from './pages/Mes/Resumo';
+import Metas from './pages/Metas/Metas';
 
 
 function App() {
@@ -32,6 +33,7 @@ function App() {
         <Route element={<ProtectedRoute />}>
           <Route element={<AuthenticatedLayout />}>
             <Route path='/carteira' element={<Carteira />} />
+            <Route path='/metas' element={<Metas />} />
             <Route path='/mes/:id' element={<Mes />} />
             <Route path='/resumo/:id' element={<Resumo />} />
           </Route>

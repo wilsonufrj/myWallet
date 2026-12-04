@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { Carteira as Wallet } from '../../domain/Carteira';
 import { criarCarteira, deletarCarteira, editarCarteira, limparErroCarteira } from './carteiraSlice';
+import ConfirmDeleteDialog from '../../components/ConfirmDeleteDialog';
 import './carteira.css';
 
 const Carteira: React.FC = () => {
@@ -15,6 +16,7 @@ const Carteira: React.FC = () => {
     const [editorVisible, setEditorVisible] = useState(false);
     const [editingWallet, setEditingWallet] = useState<Wallet | null>(null);
     const [nomeCarteira, setNomeCarteira] = useState('');
+    const [walletToDelete, setWalletToDelete] = useState<Wallet | null>(null);
 
     const openEditor = (wallet: Wallet | null = null) => {
         dispatch(limparErroCarteira());
@@ -41,6 +43,12 @@ const Carteira: React.FC = () => {
             setNomeCarteira('');
             setEditingWallet(null);
         }
+    };
+
+    const confirmDeleteWallet = async () => {
+        if (!walletToDelete || loading) return;
+        await dispatch(deletarCarteira(walletToDelete.uuid));
+        setWalletToDelete(null);
     };
 
     return (
@@ -74,7 +82,7 @@ const Carteira: React.FC = () => {
                                 </button>
                                 <Button icon="pi pi-trash" text rounded severity="danger" className="wallet-delete-button"
                                     aria-label={`Excluir ${wallet.name}`} disabled={loading}
-                                    onClick={() => dispatch(deletarCarteira(wallet.uuid))} />
+                                    onClick={() => setWalletToDelete(wallet)} />
                             </div>
                         </article>
                     );
@@ -114,6 +122,14 @@ const Carteira: React.FC = () => {
                     </div>
                 </form>
             </Sidebar>
+            <ConfirmDeleteDialog
+                visible={Boolean(walletToDelete)}
+                title="Excluir carteira"
+                message={<>Tem certeza que deseja excluir a carteira <strong>{walletToDelete?.name}</strong>?</>}
+                loading={loading}
+                onConfirm={confirmDeleteWallet}
+                onCancel={() => setWalletToDelete(null)}
+            />
         </section>
     );
 };

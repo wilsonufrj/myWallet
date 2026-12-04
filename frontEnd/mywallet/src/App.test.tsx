@@ -198,3 +198,57 @@ test('creates a wallet from the same drawer and adds it to the home and navigati
     expect(await screen.findByRole('heading', { name: 'Casa' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Casa' })).toBeInTheDocument();
 });
+
+test('requires confirmation before deleting a wallet', async () => {
+    const wallet = { uuid: 'wallet-a', name: 'Pessoal', months: [] };
+    (api.get as jest.Mock).mockResolvedValue({ data: [wallet] });
+    (api.delete as jest.Mock).mockResolvedValue({});
+    store.dispatch(loginUser.fulfilled(user, 'delete-wallet-session', { username: 'wilson', password: '' }));
+    renderApp();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Excluir Pessoal' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Excluir carteira')).toBeInTheDocument();
+    expect(api.delete).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(api.delete).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'Pessoal' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir Pessoal' }));
+    const confirmDialog = await screen.findByRole('dialog');
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Excluir' }));
+
+    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/api/wallet/wallet-a'));
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Pessoal' })).not.toBeInTheDocument());
+});
+
+test('requires confirmation before deleting a month', async () => {
+    const month = { uuid: 'month-a', name: 'Janeiro', year: 2026, transactions: [] };
+    const wallet = { uuid: 'wallet-a', name: 'Pessoal', months: [month] };
+    (api.get as jest.Mock).mockImplementation((path: string) => Promise.resolve({
+        data: path === '/api/wallet' ? [wallet] : wallet,
+    }));
+    (api.delete as jest.Mock).mockResolvedValue({});
+    window.history.replaceState({}, '', '/mes/wallet-a');
+    store.dispatch(loginUser.fulfilled(user, 'delete-month-session', { username: 'wilson', password: '' }));
+    renderApp();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Excluir Janeiro 2026' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Excluir mês')).toBeInTheDocument();
+    expect(api.delete).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(api.delete).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'Janeiro' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir Janeiro 2026' }));
+    const confirmDialog = await screen.findByRole('dialog');
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Excluir' }));
+
+    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/api/month/month-a'));
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Janeiro' })).not.toBeInTheDocument());
+});

@@ -4,7 +4,8 @@ import { Button } from "primereact/button";
 import { useNavigate, useParams } from "react-router-dom";
 import { api, apiErrorMessage } from "../../services/api";
 import { Mes } from "../../domain/Mes";
-import { useAppSelector } from "../../redux/hooks";
+import { useAppDispatch, useAppSelector } from "../../redux/hooks";
+import { carregarTransacoesMes } from "../Home/homeSlice";
 import Balanco from "./Balanco";
 import Planilhas from "./Planilhas";
 import Rateio from "./Rateio";
@@ -12,6 +13,7 @@ import "./resumo.css";
 
 const Resumo: React.FC = () => {
     const navigate = useNavigate();
+    const dispatch = useAppDispatch();
     const { id } = useParams<{ id: string }>();
     const [dados, setDados] = useState<Mes | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -22,11 +24,20 @@ const Resumo: React.FC = () => {
         let active = true;
         setError(null);
         setDados(null);
+        dispatch(carregarTransacoesMes({ name: '', transactions: [] }));
         api.get<Mes>(`/api/month/${id}`)
-            .then(response => { if (active) setDados(response.data); })
+            .then(response => {
+                if (active) {
+                    setDados(response.data);
+                    dispatch(carregarTransacoesMes({
+                        name: response.data.name,
+                        transactions: response.data.transactions || [],
+                    }));
+                }
+            })
             .catch(err => { if (active) setError(apiErrorMessage(err, 'Não foi possível carregar o mês.')); });
         return () => { active = false; };
-    }, [id]);
+    }, [id, dispatch]);
 
     if (error) return <p role="alert" className="resumo-error">{error}</p>;
     if (!dados) return <p role="status" className="resumo-status">Carregando...</p>;

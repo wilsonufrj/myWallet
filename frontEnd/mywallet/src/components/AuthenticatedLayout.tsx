@@ -51,6 +51,9 @@ const AuthenticatedLayout = () => {
                     <NavLink to="/carteira" end className="app-nav-link app-nav-overview" onClick={closeMenu}>
                         <i className="pi pi-th-large" aria-hidden="true" /> Todas as carteiras
                     </NavLink>
+                    <NavLink to="/metas" className="app-nav-link app-nav-goals" onClick={closeMenu}>
+                        <i className="pi pi-flag" aria-hidden="true" /> Planejamento de metas
+                    </NavLink>
                     <p className="app-nav-section">Suas carteiras</p>
                     {loading && carteiras.length === 0 && <p role="status" className="app-nav-message">Carregando carteiras...</p>}
                     {error && <div className="app-nav-message">

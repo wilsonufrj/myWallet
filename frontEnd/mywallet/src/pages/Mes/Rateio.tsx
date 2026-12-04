@@ -15,6 +15,7 @@ interface IPropsRateio {
 
 export interface ITransacao {
     id: number;
+    uuid?: string;
     data: string;
     descricao: string;
     valor: number;
@@ -29,15 +30,6 @@ export interface ITransacaoGastos extends ITransacao {
     banco: string;
     status: string;
 }
-
-const RESPONSAVEIS: IDropdown[] = [
-    { name: 'Todos os responsáveis', code: 'TODOS' },
-    { name: 'Wilson', code: 'Wilson' },
-    { name: 'Gabrielle', code: 'Gabrielle' },
-    { name: 'Terezinha', code: 'Terezinha' },
-    { name: 'Jocimar', code: 'Jocimar' },
-    { name: 'Caio', code: 'Caio' },
-];
 
 const formatCurrency = (value: number) => {
     const safe = Number.isFinite(value) ? value : 0;
@@ -63,6 +55,21 @@ const tipoLabel = (tipo?: string) => {
 const Rateio: React.FC<IPropsRateio> = ({ gastos }) => {
     const dispatch = useAppDispatch();
     const [responsavelSelecionado, setResponsavelSelecionado] = useState<string>('TODOS');
+
+    const responsaveisOptions = useMemo<IDropdown[]>(() => {
+        const unique = Array.from(
+            new Set(
+                gastos
+                    .map(item => (item.responsavel || '').trim())
+                    .filter(Boolean)
+            )
+        ).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+        return [
+            { name: 'Todos os responsáveis', code: 'TODOS' },
+            ...unique.map(nome => ({ name: nome, code: nome })),
+        ];
+    }, [gastos]);
 
     const selectTransacoes = useMemo(() => {
         if (responsavelSelecionado === 'TODOS') return gastos;
@@ -148,7 +155,7 @@ const Rateio: React.FC<IPropsRateio> = ({ gastos }) => {
                         inputId="rateio-responsavel"
                         value={responsavelSelecionado}
                         onChange={(e) => setResponsavelSelecionado(e.value || 'TODOS')}
-                        options={RESPONSAVEIS}
+                        options={responsaveisOptions}
                         optionLabel="name"
                         optionValue="code"
                         placeholder="Selecione o responsável"

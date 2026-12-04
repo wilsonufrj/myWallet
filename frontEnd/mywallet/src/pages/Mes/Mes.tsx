@@ -8,6 +8,7 @@ import { adicionarMes, atualizarCarteira, removerMes } from '../Carteira/carteir
 import { api, apiErrorMessage } from '../../services/api';
 import { Mes as MesDomain } from '../../domain/Mes';
 import { Carteira } from '../../domain/Carteira';
+import ConfirmDeleteDialog from '../../components/ConfirmDeleteDialog';
 import './mes.css';
 
 const Mes: React.FC = () => {
@@ -18,6 +19,7 @@ const Mes: React.FC = () => {
     const meses = carteira?.months || [];
     const [nomeMes, setNomeMes] = useState('');
     const [dialog, setDialog] = useState(false);
+    const [monthToDelete, setMonthToDelete] = useState<MesDomain | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
 
@@ -26,6 +28,7 @@ const Mes: React.FC = () => {
         setLoading(true);
         setError(null);
         setDialog(false);
+        setMonthToDelete(null);
         setNomeMes('');
         api.get<Carteira>(`/api/wallet/${id}`)
             .then(response => { if (active) dispatch(atualizarCarteira(response.data)); })
@@ -75,6 +78,12 @@ const Mes: React.FC = () => {
         }
     };
 
+    const confirmDeleteMonth = async () => {
+        if (!monthToDelete || loading || !id) return;
+        await deleteMonth(monthToDelete.uuid);
+        setMonthToDelete(null);
+    };
+
     return (
         <section className="month-home" aria-label={carteira ? `Meses da carteira ${carteira.name}` : 'Meses'}>
             <div className="month-toolbar">
@@ -105,7 +114,7 @@ const Mes: React.FC = () => {
                                 </button>
                                 <Button icon="pi pi-trash" text rounded severity="danger" className="month-delete-button"
                                     aria-label={`Excluir ${month.name} ${month.year}`} disabled={loading}
-                                    onClick={() => deleteMonth(month.uuid)} />
+                                    onClick={() => setMonthToDelete(month)} />
                             </div>
                         </article>
                     );
@@ -131,6 +140,14 @@ const Mes: React.FC = () => {
                     </div>
                 </form>
             </Dialog>
+            <ConfirmDeleteDialog
+                visible={Boolean(monthToDelete)}
+                title="Excluir mês"
+                message={<>Tem certeza que deseja excluir o mês <strong>{monthToDelete ? `${monthToDelete.name} ${monthToDelete.year}` : ''}</strong>?</>}
+                loading={loading}
+                onConfirm={confirmDeleteMonth}
+                onCancel={() => setMonthToDelete(null)}
+            />
         </section>
     );
 };

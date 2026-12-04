@@ -1,0 +1,59 @@
+.confirm-delete-dialog.p-dialog {
+    width: min(28rem, calc(100% - 2rem));
+}
+
+.confirm-delete-body {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding-top: .25rem;
+}
+
+.confirm-delete-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid #fecaca;
+    border-radius: .85rem;
+    background: #fef2f2;
+    color: #dc2626;
+}
+
+.confirm-delete-icon .pi {
+    font-size: 1.25rem;
+}
+
+.confirm-delete-content {
+    min-width: 0;
+}
+
+.confirm-delete-message {
+    margin: 0;
+    color: #252943;
+    font-size: .95rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.confirm-delete-warning {
+    margin: .4rem 0 0;
+    color: #72768c;
+    font-size: .85rem;
+    line-height: 1.4;
+}
+
+.confirm-delete-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: .75rem;
+    margin-top: 1.75rem;
+}
+
+.confirm-delete-actions .p-button {
+    border-radius: .65rem;
+    font-size: .85rem;
+}

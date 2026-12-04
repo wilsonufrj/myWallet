@@ -7,6 +7,7 @@ import { ColumnGroup } from "primereact/columngroup";
 import { Row } from "primereact/row";
 import { Tag } from "primereact/tag";
 import TransacaoGastosDialog from "./TransacaoGastosDialog";
+import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
 import { useAppDispatch } from "../redux/hooks";
 import { removerGastos } from "../pages/Home/homeSlice";
 import { ITransacaoGastos } from "../pages/Mes/Rateio";
@@ -43,6 +44,7 @@ const DataTableGastos: React.FC<IPropsDataTableGastos> = ({ transacoes, titulo }
     const [transacaoDialog, setTransacaoDialog] = useState(false);
     const [selectedTransacao, setSelectedTransacao] = useState<ITransacaoGastos | null>(null);
     const [selectedTransacoes, setSelectedTransacoes] = useState<ITransacaoGastos[]>([]);
+    const [pendingDelete, setPendingDelete] = useState<ITransacaoGastos[] | null>(null);
     const [filtro, setFiltro] = useState('');
 
     const filteredTransacoes = useMemo(() => {
@@ -71,15 +73,21 @@ const DataTableGastos: React.FC<IPropsDataTableGastos> = ({ transacoes, titulo }
         setTransacaoDialog(true);
     };
 
-    const deletarTransacoes = () => {
-        const ids = selectedTransacoes.map(item => item.id);
-        dispatch(removerGastos(ids));
-        setSelectedTransacoes([]);
+    const solicitarExclusaoMultipla = () => {
+        if (selectedTransacoes.length === 0) return;
+        setPendingDelete(selectedTransacoes);
     };
 
-    const deletarSingle = (id: number) => {
-        dispatch(removerGastos([id]));
-        setSelectedTransacoes(prev => prev.filter(item => item.id !== id));
+    const solicitarExclusaoSingle = (item: ITransacaoGastos) => {
+        setPendingDelete([item]);
+    };
+
+    const confirmarExclusao = () => {
+        if (!pendingDelete || pendingDelete.length === 0) return;
+        const ids = pendingDelete.map(item => item.id);
+        dispatch(removerGastos(ids));
+        setSelectedTransacoes(prev => prev.filter(item => !ids.includes(item.id)));
+        setPendingDelete(null);
     };
 
     const footerGroupGastos = (
@@ -118,7 +126,7 @@ const DataTableGastos: React.FC<IPropsDataTableGastos> = ({ transacoes, titulo }
                 severity="danger"
                 className="resumo-row-btn"
                 aria-label={`Excluir gasto ${item.descricao}`}
-                onClick={() => deletarSingle(item.id)}
+                onClick={() => solicitarExclusaoSingle(item)}
             />
         </div>
     );
@@ -176,7 +184,7 @@ const DataTableGastos: React.FC<IPropsDataTableGastos> = ({ transacoes, titulo }
                             severity="danger"
                             outlined
                             className="resumo-action-btn"
-                            onClick={deletarTransacoes}
+                            onClick={solicitarExclusaoMultipla}
                         />
                     )}
                     <Button
@@ -255,6 +263,17 @@ const DataTableGastos: React.FC<IPropsDataTableGastos> = ({ transacoes, titulo }
                 dialogState={transacaoDialog}
                 setDialogState={setTransacaoDialog}
                 transacao={selectedTransacao}
+            />
+            <ConfirmDeleteDialog
+                visible={Boolean(pendingDelete && pendingDelete.length > 0)}
+                title={pendingDelete && pendingDelete.length > 1 ? 'Excluir gastos' : 'Excluir gasto'}
+                message={
+                    pendingDelete && pendingDelete.length === 1
+                        ? <>Tem certeza que deseja excluir o gasto <strong>{pendingDelete[0].descricao}</strong>?</>
+                        : <>Tem certeza que deseja excluir os <strong>{pendingDelete?.length}</strong> gastos selecionados?</>
+                }
+                onConfirm={confirmarExclusao}
+                onCancel={() => setPendingDelete(null)}
             />
         </section>
     );

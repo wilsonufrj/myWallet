@@ -1,10 +1,13 @@
 import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
 
 import { Carteira } from "../../domain/Carteira";
+import { Mes } from "../../domain/Mes";
+import { Transacao } from "../../domain/Transacao";
 import { api } from "../../services/api";
 
 export interface ITransacao {
     id: number;
+    uuid?: string;
     descricao: string;
     valor: number;
     data: string;
@@ -37,6 +40,41 @@ interface IDadosMes {
     };
 }
 
+const normalizeDate = (value?: string): string => {
+    if (!value) return new Date().toISOString();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        return `${value}T00:00:00`;
+    }
+    return value;
+};
+
+const mapBank = (bank?: string): string => {
+    if (!bank) return 'Não informado';
+    const map: Record<string, string> = {
+        ITAU: 'Itau',
+        NUBANK: 'Nubank',
+        PICPAY: 'Picpay',
+    };
+    return map[bank.toUpperCase()] ?? bank;
+};
+
+const mapStatus = (status?: string): string => {
+    if (!status) return 'Nao_Pago';
+    const normalized = status.toUpperCase();
+    if (normalized === 'PAID' || normalized === 'PAGO') return 'Pago';
+    return 'Nao_Pago';
+};
+
+const mapTransactionType = (type?: string): string => {
+    if (!type) return 'Debito';
+    const map: Record<string, string> = {
+        DEBIT: 'Debito',
+        CREDIT: 'Crédito',
+        INVESTMENT: 'Investimento',
+    };
+    return map[type.toUpperCase()] ?? type;
+};
+
 const somaValor = (lista: ITransacao[]) => {
     return lista.reduce((total: number, transacao) => total + (transacao.valor ?? 0), 0);
 }
@@ -45,21 +83,18 @@ const somaValorGastos = (lista: ITransacaoGastos[], filtro: string, pago?: boole
     if (pago) {
         return lista
             .filter(item => item.tipoGasto === filtro)
-            .filter(item => item.responsavel === "Wilson")
             .filter(item => item.status !== "Pago")
             .reduce((total: number, transacao) => total + (transacao.valor ?? 0), 0);
     }
     if (pago === false) {
         return lista
             .filter(item => item.tipoGasto === filtro)
-            .filter(item => item.responsavel === "Wilson")
             .filter(item => item.status === "Pago")
             .reduce((total: number, transacao) => total + (transacao.valor ?? 0), 0);
     }
 
     return lista
         .filter(item => item.tipoGasto === filtro)
-        .filter(item => item.responsavel === "Wilson")
         .reduce((total: number, transacao) => total + (transacao.valor ?? 0), 0);
 }
 
@@ -114,6 +149,49 @@ export const homeSlice = createSlice({
     name: "home",
     initialState,
     reducers: {
+        carregarTransacoesMes: (state: IDadosMes, action: PayloadAction<Pick<Mes, 'name' | 'transactions'>>) => {
+            const transactions: Transacao[] = action.payload.transactions || [];
+            const ganhos: ITransacao[] = [];
+            const gastos: ITransacaoGastos[] = [];
+
+            transactions.forEach((item, index) => {
+                const id = index + 1;
+                if (item.income) {
+                    ganhos.push({
+                        id,
+                        uuid: item.uuid,
+                        data: normalizeDate(item.date),
+                        descricao: item.description || '',
+                        valor: Number(item.amount) || 0,
+                        banco: mapBank(item.bank),
+                        status: mapStatus(item.status),
+                        tipoGasto: 'Receita',
+                    });
+                } else {
+                    gastos.push({
+                        id,
+                        uuid: item.uuid,
+                        data: normalizeDate(item.date),
+                        descricao: item.description || '',
+                        valor: Number(item.amount) || 0,
+                        banco: mapBank(item.bank),
+                        status: mapStatus(item.status),
+                        responsavel: item.responsiblePerson || '',
+                        tipoGasto: mapTransactionType(item.transactionType),
+                    });
+                }
+            });
+
+            return {
+                ...state,
+                nomeMes: action.payload.name || state.nomeMes,
+                balanco: atualizaBalanco(state, ganhos, gastos),
+                planilhas: {
+                    ganhos,
+                    gastos,
+                },
+            };
+        },
         adicionarEditarGastos: (state: IDadosMes, action: PayloadAction<ITransacaoGastos>) => {
             const auxGastos = [...state.planilhas.gastos];
             const payload = action.payload.id
@@ -195,7 +273,9 @@ export const homeSlice = createSlice({
     }
 })
 
-export const { adicionarEditarGastos,
+export const {
+    carregarTransacoesMes,
+    adicionarEditarGastos,
     removerGastos,
     adicionarEditarGanhos,
     removerGanhos
