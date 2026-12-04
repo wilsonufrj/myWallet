@@ -1,128 +1,234 @@
+import React, { useMemo, useState } from "react";
 import { Column } from "primereact/column";
 import { DataTable } from "primereact/datatable";
-import { Toolbar } from "primereact/toolbar";
-import React, { useState } from "react";
-import TransacaoGanhosDialog from "./TransacaoGanhosDialog";
 import { ColumnGroup } from "primereact/columngroup";
 import { Row } from "primereact/row";
 import { Button } from "primereact/button";
+import { InputText } from "primereact/inputtext";
+import TransacaoGanhosDialog from "./TransacaoGanhosDialog";
 import { useAppDispatch } from "../redux/hooks";
 import { removerGanhos } from "../pages/Home/homeSlice";
-import { ITransacao } from "../pages/Home/Mes/Rateio";
+import { ITransacao } from "../pages/Mes/Rateio";
 
-declare interface IPropsDataTableGanhos {
-    transacoes: ITransacao[]
-    titulo: string
+interface IPropsDataTableGanhos {
+    transacoes: ITransacao[];
+    titulo: string;
 }
 
-const DataTableGanhos = (props: IPropsDataTableGanhos) => {
+const formatCurrency = (value: number) => {
+    const safe = Number.isFinite(value) ? value : 0;
+    return safe.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+};
 
+const formatDate = (value?: string) => {
+    if (!value) return '—';
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return '—';
+    return parsed.toLocaleDateString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+    });
+};
+
+const DataTableGanhos: React.FC<IPropsDataTableGanhos> = ({ transacoes, titulo }) => {
     const dispatch = useAppDispatch();
 
-    const [transacaoDialog, setTransacaoDialog] = useState<boolean>(false);
+    const [transacaoDialog, setTransacaoDialog] = useState(false);
+    const [selectedTransacao, setSelectedTransacao] = useState<ITransacao | null>(null);
+    const [selectedTransacoes, setSelectedTransacoes] = useState<ITransacao[]>([]);
+    const [filtro, setFiltro] = useState('');
 
-    const [selectedTransacao, setSelectedTransacao] = useState<any>(null);
-    const [selectedTransacoes, setSelectedTransacoes] = useState<any[]>([]);
+    const filteredTransacoes = useMemo(() => {
+        const term = filtro.trim().toLowerCase();
+        if (!term) return transacoes;
+        return transacoes.filter(item =>
+            (item.descricao || '').toLowerCase().includes(term) ||
+            (item.banco || '').toLowerCase().includes(term)
+        );
+    }, [transacoes, filtro]);
 
-    const somaValor = (lista: ITransacao[]) => {
-        let valorTotal: number = 0;
-        lista.forEach(transacao => {
-            if (transacao?.valor)
-                valorTotal += transacao.valor
-        });
-        return valorTotal;
-    }
+    const totalValor = useMemo(
+        () => filteredTransacoes.reduce((total, item) => total + (item?.valor ?? 0), 0),
+        [filteredTransacoes]
+    );
 
-    const formatCurrency = (value: number) => {
-        return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const openNew = () => {
+        setSelectedTransacao(null);
+        setTransacaoDialog(true);
     };
 
-    const footerGroupGanhos = () => {
-        return (<ColumnGroup>
-            <Row>
-                <Column footer="Total" colSpan={4} footerStyle={{ textAlign: 'left' }} />
-                <Column footer={formatCurrency(somaValor(props.transacoes))} colSpan={4} footerStyle={{ textAlign: 'left' }} />
-            </Row>
-        </ColumnGroup>
-        );
-    }
-
-    const dataTemplate = (item: ITransacao) => {
-        return new Date(item.data).toLocaleDateString("pt-BR", {
-            day: "2-digit",
-            month: "2-digit",
-            year: "numeric"
-        });
-    }
-
-    const priceBodyTemplate = (item: any) => {
-        return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(item.valor);
-    };
-
-    const leftToolbarTemplate = () => {
-        return (
-            <div className="flex flex-wrap gap-2">
-                <Button label="Novo"
-                    icon="pi pi-plus"
-                    severity="success"
-                    onClick={() => {
-                        setTransacaoDialog(true);
-                        setSelectedTransacao(null)
-                    }} />
-                <Button label="Delete"
-                    icon="pi pi-trash"
-                    severity="danger"
-                    onClick={deletarTransacoes}
-                    disabled={!selectedTransacoes?.length} />
-
-            </div>
-        );
+    const openEdit = (item: ITransacao) => {
+        setSelectedTransacao(item);
+        setTransacaoDialog(true);
     };
 
     const deletarTransacoes = () => {
-        let transacoesSelecionadas = selectedTransacoes.map(transacao => transacao.id)
-        dispatch(removerGanhos(transacoesSelecionadas))
-        setSelectedTransacoes([])
-    }
+        const ids = selectedTransacoes.map(item => item.id);
+        dispatch(removerGanhos(ids));
+        setSelectedTransacoes([]);
+    };
+
+    const deletarSingle = (id: number) => {
+        dispatch(removerGanhos([id]));
+        setSelectedTransacoes(prev => prev.filter(item => item.id !== id));
+    };
+
+    const footerGroupGanhos = (
+        <ColumnGroup>
+            <Row>
+                <Column footer="Total" colSpan={4} footerStyle={{ textAlign: 'left' }} />
+                <Column
+                    footer={formatCurrency(totalValor)}
+                    footerStyle={{ textAlign: 'right' }}
+                />
+                <Column footer="" />
+            </Row>
+        </ColumnGroup>
+    );
+
+    const actionsTemplate = (item: ITransacao) => (
+        <div className="resumo-row-actions">
+            <Button
+                icon="pi pi-pencil"
+                text
+                rounded
+                className="resumo-row-btn"
+                aria-label={`Editar ganho ${item.descricao}`}
+                onClick={() => openEdit(item)}
+            />
+            <Button
+                icon="pi pi-trash"
+                text
+                rounded
+                severity="danger"
+                className="resumo-row-btn"
+                aria-label={`Excluir ganho ${item.descricao}`}
+                onClick={() => deletarSingle(item.id)}
+            />
+        </div>
+    );
+
+    const emptyMessage = (
+        <div className="resumo-empty">
+            <span className="resumo-empty-icon"><i className="pi pi-arrow-down-left" aria-hidden="true" /></span>
+            <h3>{filtro.trim() ? 'Nenhum ganho encontrado' : 'Nenhum ganho cadastrado'}</h3>
+            <p>
+                {filtro.trim()
+                    ? 'Tente ajustar o termo da busca para encontrar o lançamento.'
+                    : 'Adicione suas receitas do mês para acompanhar o saldo automaticamente.'}
+            </p>
+            {!filtro.trim() && (
+                <Button label="Novo ganho" icon="pi pi-plus" className="resumo-action-btn" onClick={openNew} />
+            )}
+        </div>
+    );
 
     return (
-        <div id="tabela">
-            <div>
-                <h1>{props.titulo}</h1>
-            </div>
-            <div className=''>
-                <div className="">
-                    <Toolbar className="mb-4" start={leftToolbarTemplate}></Toolbar>
+        <section className="resumo-card" aria-label={titulo}>
+            <div className="resumo-card-header">
+                <div className="resumo-card-heading">
+                    <span className="resumo-card-icon resumo-card-icon--success">
+                        <i className="pi pi-arrow-down-left" aria-hidden="true" />
+                    </span>
+                    <div>
+                        <h2 className="resumo-card-title">{titulo}</h2>
+                        <div className="resumo-meta-pills">
+                            <span className="resumo-pill">
+                                {filteredTransacoes.length} {filteredTransacoes.length === 1 ? 'lançamento' : 'lançamentos'}
+                            </span>
+                            <span className="resumo-pill resumo-pill--success">
+                                {formatCurrency(totalValor)}
+                            </span>
+                        </div>
+                    </div>
+                </div>
 
-                    <DataTable value={props.transacoes}
-                        paginator
-                        rows={10}
-                        footerColumnGroup={footerGroupGanhos}
-                        selection={selectedTransacoes}
-                        onSelectionChange={(e) => setSelectedTransacoes(e.value)}
-                        selectionMode="checkbox"
-                        onRowDoubleClick={(e) => {
-                            setTransacaoDialog(true);
-                            setSelectedTransacao(e.data)
-                        }}>
-                        <Column selectionMode="multiple" exportable={false}></Column>
-                        <Column field="data" header="Data" body={dataTemplate}></Column>
-                        <Column field="descricao" header="Descrição"></Column>
-                        <Column field="banco" header="Banco" ></Column>
-                        <Column field="valor" header="Valor" body={priceBodyTemplate}></Column>
-                    </DataTable>
+                <div className="resumo-table-actions">
+                    <span className="resumo-search-box">
+                        <i className="pi pi-search" aria-hidden="true" />
+                        <InputText
+                            value={filtro}
+                            onChange={(e) => setFiltro(e.target.value)}
+                            placeholder="Buscar ganho..."
+                            aria-label="Buscar ganho"
+                            className="resumo-search-input"
+                        />
+                    </span>
+                    {selectedTransacoes.length > 0 && (
+                        <Button
+                            label={`Excluir (${selectedTransacoes.length})`}
+                            icon="pi pi-trash"
+                            severity="danger"
+                            outlined
+                            className="resumo-action-btn"
+                            onClick={deletarTransacoes}
+                        />
+                    )}
+                    <Button
+                        label="Novo ganho"
+                        icon="pi pi-plus"
+                        className="resumo-action-btn"
+                        onClick={openNew}
+                    />
                 </div>
             </div>
-            {
-                transacaoDialog
-                    ? <TransacaoGanhosDialog dialogState={transacaoDialog}
-                        setDialogState={setTransacaoDialog}
-                        transacao={selectedTransacao}
-                    />
-                    : <></>
-            }
 
-        </div>)
-}
+            <div className="resumo-table-wrapper">
+                <DataTable
+                    value={filteredTransacoes}
+                    className="resumo-table"
+                    paginator={filteredTransacoes.length > 10}
+                    rows={10}
+                    footerColumnGroup={filteredTransacoes.length > 0 ? footerGroupGanhos : undefined}
+                    selection={selectedTransacoes}
+                    onSelectionChange={(e) => setSelectedTransacoes(e.value as ITransacao[])}
+                    selectionMode="checkbox"
+                    dataKey="id"
+                    emptyMessage={emptyMessage}
+                    onRowDoubleClick={(e) => openEdit(e.data as ITransacao)}
+                >
+                    <Column selectionMode="multiple" exportable={false} style={{ width: '3rem' }} />
+                    <Column
+                        field="data"
+                        header="Data"
+                        sortable
+                        body={(item: ITransacao) => formatDate(item.data)}
+                        style={{ width: '8.5rem' }}
+                    />
+                    <Column field="descricao" header="Descrição" sortable />
+                    <Column field="banco" header="Banco" sortable style={{ width: '11rem' }} />
+                    <Column
+                        field="valor"
+                        header="Valor"
+                        sortable
+                        align="right"
+                        alignHeader="right"
+                        style={{ width: '10rem' }}
+                        body={(item: ITransacao) => (
+                            <span className="resumo-currency resumo-currency--positive">
+                                {formatCurrency(item.valor)}
+                            </span>
+                        )}
+                    />
+                    <Column
+                        header="Ações"
+                        exportable={false}
+                        align="right"
+                        alignHeader="right"
+                        style={{ width: '6.5rem' }}
+                        body={actionsTemplate}
+                    />
+                </DataTable>
+            </div>
+
+            <TransacaoGanhosDialog
+                dialogState={transacaoDialog}
+                setDialogState={setTransacaoDialog}
+                transacao={selectedTransacao}
+            />
+        </section>
+    );
+};
 
 export default DataTableGanhos;

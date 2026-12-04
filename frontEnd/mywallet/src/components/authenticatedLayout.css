@@ -1,0 +1,87 @@
+.app-shell {
+    display: grid;
+    grid-template-columns: 17rem minmax(0, 1fr);
+    min-height: 100vh;
+    color: var(--text-color, #334155);
+    font-family: var(--font-family, Arial, sans-serif);
+    background: var(--surface-ground, #f8fafc);
+}
+
+.app-sidebar {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    padding: 1.5rem 1rem 1rem;
+    border-right: 1px solid var(--surface-border, #e2e8f0);
+    background: var(--surface-card, #fff);
+    min-width: 0;
+}
+
+.app-brand {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    color: var(--primary-color, #6366f1);
+    font-size: 1.4rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.app-sidebar-brand { padding: .5rem .75rem 1.75rem; }
+.app-brand .pi { font-size: 1.4rem; }
+.app-navigation { flex: 1; overflow-y: auto; min-height: 0; }
+.app-wallet-list, .app-month-list { padding: 0; margin: 0; list-style: none; }
+.app-wallet-list > li { margin-bottom: .5rem; }
+.app-nav-section { margin: 1.75rem .75rem .75rem; color: var(--text-color-secondary, #64748b); font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.app-nav-link {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    min-height: 2.75rem;
+    padding: .75rem;
+    border-radius: .5rem;
+    color: var(--text-color, #334155);
+    text-decoration: none;
+    transition: background-color .15s;
+}
+.app-nav-link:hover, .app-wallet-toggle:hover { background: var(--surface-hover, #f1f5f9); }
+.app-nav-link.active { background: var(--highlight-bg, #eef2ff); color: var(--highlight-text-color, #4338ca); font-weight: 600; }
+.app-nav-label { min-width: 0; overflow-wrap: anywhere; }
+.app-wallet-row { display: flex; align-items: center; gap: .25rem; }
+.app-wallet-row > .app-nav-link { flex: 1; min-width: 0; }
+.app-wallet-current > .app-wallet-row > .app-nav-link { color: var(--primary-color, #6366f1); }
+.app-wallet-toggle, .app-menu-toggle, .app-nav-retry {
+    border: 0;
+    border-radius: .5rem;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+}
+.app-wallet-toggle { flex-shrink: 0; width: 2.75rem; height: 2.75rem; }
+.app-month-list { margin: .25rem 0 .5rem 1.2rem; padding-left: .65rem; border-left: 1px solid var(--surface-border, #e2e8f0); }
+.app-month-link { font-size: .9rem; }
+.app-month-year { color: var(--text-color-secondary, #64748b); font-size: .8rem; white-space: nowrap; }
+.app-nav-empty, .app-nav-message { padding: .5rem .75rem; color: var(--text-color-secondary, #64748b); font-size: .85rem; line-height: 1.5; }
+.app-nav-retry { padding: .5rem 0; color: var(--primary-color, #6366f1); text-decoration: underline; }
+.app-sidebar-footer { display: flex; flex-direction: column; gap: .75rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--surface-border, #e2e8f0); }
+.app-user { display: flex; align-items: center; gap: .75rem; padding: .5rem .75rem; overflow-wrap: anywhere; }
+.app-sidebar-footer .p-button { margin: 0 !important; width: 100%; }
+.app-content { min-width: 0; padding: 2rem; }
+.app-mobile-header { display: none; }
+.app-skip-link { position: fixed; top: -5rem; left: 1rem; padding: .75rem; z-index: 1200; background: var(--surface-card, #fff); }
+.app-skip-link:focus { top: 1rem; }
+.app-shell a:focus-visible, .app-shell button:focus-visible { outline: 2px solid var(--primary-color, #6366f1); outline-offset: 2px; }
+
+@media (max-width: 767px) {
+    .app-shell { display: block; }
+    .app-mobile-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem; border-bottom: 1px solid var(--surface-border, #e2e8f0); background: var(--surface-card, #fff); }
+    .app-menu-toggle { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .5rem; font-size: .85rem; }
+    .app-sidebar { display: none; position: static; height: auto; max-height: 75vh; max-height: 75dvh; border-right: 0; border-bottom: 1px solid var(--surface-border, #e2e8f0); padding-top: .75rem; }
+    .app-sidebar--open { display: flex; }
+    .app-sidebar-brand { display: none; }
+    .app-content { padding: 1rem; }
+}

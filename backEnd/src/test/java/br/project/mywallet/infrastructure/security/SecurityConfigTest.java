@@ -12,6 +12,32 @@ import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SecurityConfigTest {
+    @Test
+    void developmentSigningKey_WhenLocationsAreEmpty_ShouldSignTokensWithoutFiles() throws Exception {
+        var props = new AuthProperties("mywallet", "mywallet-api", null, null,
+                Duration.ofMinutes(15), Duration.ofDays(7), false, List.of("http://localhost:3000"));
+        var config = new SecurityConfig();
+        var key = config.developmentSigningKey(props);
+        assertTrue(key.toRSAPublicKey().getModulus().bitLength() >= 2048);
+        var clock = Clock.systemUTC();
+        var token = new JwtTokenIssuer(config.jwtEncoder(key), props, clock).issue(UUID.randomUUID());
+        assertDoesNotThrow(() -> config.jwtDecoder(key, props, clock).decode(token.accessToken()));
+        assertNotEquals(key.getModulus(), config.developmentSigningKey(props).getModulus());
+    }
+
+    @Test
+    void developmentSigningKey_WhenLocationsAreConfigured_ShouldUseAndValidateThem() throws Exception {
+        var generator = KeyPairGenerator.getInstance("RSA");
+        generator.initialize(2048);
+        var pair = generator.generateKeyPair();
+        var props = properties(pair);
+        var config = new SecurityConfig();
+        assertEquals(pair.getPublic(), config.developmentSigningKey(props).toRSAPublicKey());
+        var incomplete = new AuthProperties(props.issuer(), props.audience(), props.privateKey(), null,
+                props.accessTtl(), props.refreshTtl(), false, props.allowedOrigins());
+        assertThrows(IllegalArgumentException.class, () -> config.developmentSigningKey(incomplete));
+    }
+
     private ByteArrayResource pem(String type, byte[] value) {
         String text = "-----BEGIN " + type + "-----\n" + Base64.getMimeEncoder().encodeToString(value)
                 + "\n-----END " + type + "-----\n";

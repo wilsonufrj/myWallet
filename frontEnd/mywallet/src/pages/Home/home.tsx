@@ -1,9 +1,9 @@
 import { TabPanel, TabView } from "primereact/tabview";
-import Balanco from "./Mes/Balanco";
-import Planilhas from "./Mes/Planilhas";
+import Balanco from "../Mes/Balanco";
+import Planilhas from "../Mes/Planilhas";
 import { useSelector } from "react-redux";
 import { RootState } from "../../redux/store";
-import Rateio from "./Mes/Rateio";
+import Rateio from "../Mes/Rateio";
 import { useEffect } from "react";
 import { useAppDispatch } from "../../redux/hooks";
 import { getDadosUsuario } from "./homeSlice";

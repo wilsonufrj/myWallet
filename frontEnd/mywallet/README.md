@@ -1,4 +1,20 @@
-# Getting Started with Create React App
+# MyWallet — frontend
+
+O login acompanha o contrato do backend em `backEnd`:
+
+- Obtém CSRF em `GET /api/auth/csrf` antes dos POSTs de autenticação.
+- Envia `{ username, password }` para `POST /api/auth/login` e consulta o perfil em `GET /api/auth/me`.
+- Mantém o access token em memória e envia `Authorization: Bearer` pelo cliente `src/services/api.ts`.
+- Restaura a sessão ao abrir/recarregar a aplicação e renova o token em `POST /api/auth/refresh`, usando o cookie HttpOnly do backend.
+- Encerra a sessão em `POST /api/auth/logout` e limpa os dados do usuário no Redux.
+
+A URL da API é `http://localhost:8082` por padrão. Para alterá-la, copie `.env.example` para `.env.local`, ajuste `REACT_APP_API_URL` (sem `/api`) e reinicie o frontend. No backend, `AUTH_ALLOWED_ORIGINS` deve incluir a origem do frontend (`http://localhost:3000` por padrão). Em desenvolvimento HTTP, use o perfil `dev`, que configura `AUTH_SECURE_COOKIES=false`; em produção HTTPS, mantenha cookies seguros. Frontend e API precisam estar no mesmo site para os cookies `SameSite=Lax` do backend.
+
+As rotas de carteiras e meses usam `/api/wallet` e `/api/month`, UUIDs e os campos JSON em inglês definidos pelos DTOs do backend. A propriedade da carteira é determinada pelo usuário autenticado.
+
+Validação: `npx tsc --noEmit`, `CI=true npm test -- --watchAll=false --runInBand` e `npm run build`. Os testes automatizados simulam as respostas HTTP; a integração com cookies/CORS deve ser validada também com a API em execução.
+
+## Getting Started with Create React App
 
 This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
 

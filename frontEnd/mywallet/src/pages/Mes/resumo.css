@@ -1,0 +1,715 @@
+.resumo-page {
+    max-width: 90rem;
+    margin: 0 auto;
+}
+
+.resumo-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    padding: 1.35rem 1.5rem;
+    border: 1px solid #e2e5f0;
+    border-radius: 1.25rem;
+    background: linear-gradient(130deg, #f0efff 0%, #fafaff 65%, #fff 100%);
+    box-shadow: 0 3px 12px rgba(30, 41, 59, .035);
+}
+
+.resumo-header-main {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-width: 0;
+}
+
+.resumo-header-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 3.1rem;
+    height: 3.1rem;
+    border: 1px solid #dedcff;
+    border-radius: .9rem;
+    background: #e7e5ff;
+    color: #5b50d8;
+}
+
+.resumo-header-icon .pi {
+    font-size: 1.4rem;
+}
+
+.resumo-header-title-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .65rem;
+}
+
+.resumo-title {
+    margin: 0;
+    color: #252943;
+    font-size: 1.65rem;
+    font-weight: 700;
+    letter-spacing: -.025em;
+    line-height: 1.25;
+}
+
+.resumo-year-badge {
+    padding: .3rem .75rem;
+    border: 1px solid #e4e2f6;
+    border-radius: 2rem;
+    background: rgba(255, 255, 255, .85);
+    color: #655fa2;
+    font-size: .8rem;
+    font-weight: 600;
+}
+
+.resumo-subtitle {
+    margin: .3rem 0 0;
+    color: #72768c;
+    font-size: .875rem;
+}
+
+.resumo-back-button.p-button {
+    border-radius: .75rem;
+    color: #5b50d8;
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.resumo-status {
+    color: var(--text-color-secondary, #64748b);
+    font-size: .9rem;
+}
+
+.resumo-error {
+    margin: .75rem 0 0;
+    color: #b42318;
+    line-height: 1.5;
+    font-size: .875rem;
+}
+
+/* Tabs */
+.resumo-tabs.p-tabview .p-tabview-nav-container {
+    margin-bottom: 1.25rem;
+}
+
+.resumo-tabs.p-tabview .p-tabview-nav {
+    display: flex;
+    gap: .4rem;
+    padding: .35rem;
+    border: 1px solid #e2e5f0;
+    border-radius: 1rem;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(30, 41, 59, .03);
+}
+
+.resumo-tabs.p-tabview .p-tabview-nav li .p-tabview-nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    margin: 0;
+    padding: .75rem 1.15rem;
+    border: 0;
+    border-radius: .75rem;
+    background: transparent;
+    color: #64748b;
+    font-weight: 600;
+    font-size: .925rem;
+    transition: background-color .15s, color .15s;
+}
+
+.resumo-tabs.p-tabview .p-tabview-nav li:not(.p-highlight):not(.p-disabled):hover .p-tabview-nav-link {
+    background: #f1f5f9;
+    color: #334155;
+}
+
+.resumo-tabs.p-tabview .p-tabview-nav li.p-highlight .p-tabview-nav-link {
+    background: #eef2ff;
+    color: #4338ca;
+}
+
+.resumo-tabs.p-tabview .p-tabview-panels {
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+/* Shared cards & sections */
+.resumo-section {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.resumo-card {
+    overflow: hidden;
+    border: 1px solid #e2e5f0;
+    border-radius: 1.25rem;
+    background: #fff;
+    box-shadow: 0 3px 12px rgba(30, 41, 59, .035);
+}
+
+.resumo-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid #efeff7;
+    background: linear-gradient(130deg, #fafaff 0%, #fff 70%);
+}
+
+.resumo-card-heading {
+    display: flex;
+    align-items: center;
+    gap: .85rem;
+    min-width: 0;
+}
+
+.resumo-card-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 2.6rem;
+    height: 2.6rem;
+    border: 1px solid #dedcff;
+    border-radius: .8rem;
+    background: #e7e5ff;
+    color: #5b50d8;
+}
+
+.resumo-card-icon--success {
+    border-color: #bbf7d0;
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.resumo-card-icon--danger {
+    border-color: #fecaca;
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.resumo-card-icon--info {
+    border-color: #bfdbfe;
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.resumo-card-icon--warning {
+    border-color: #fde68a;
+    background: #fef3c7;
+    color: #b45309;
+}
+
+.resumo-card-title {
+    margin: 0;
+    color: #252943;
+    font-size: 1.125rem;
+    font-weight: 600;
+    letter-spacing: -.015em;
+}
+
+.resumo-card-subtitle {
+    margin: .2rem 0 0;
+    color: #72768c;
+    font-size: .825rem;
+}
+
+.resumo-card-body {
+    padding: 1.25rem 1.5rem 1.5rem;
+}
+
+/* KPI Grid (Balanco & Rateio) */
+.resumo-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.5rem), 1fr));
+    gap: 1rem;
+}
+
+.resumo-kpi-card {
+    display: flex;
+    flex-direction: column;
+    gap: .85rem;
+    padding: 1.25rem;
+    border: 1px solid #e2e5f0;
+    border-radius: 1.15rem;
+    background: #fff;
+    box-shadow: 0 3px 12px rgba(30, 41, 59, .035);
+    transition: border-color .2s, box-shadow .2s, transform .2s;
+}
+
+.resumo-kpi-card:hover {
+    border-color: #c7c9f5;
+    box-shadow: 0 10px 24px rgba(59, 53, 123, .07);
+    transform: translateY(-2px);
+}
+
+.resumo-kpi-card--highlight {
+    border-color: #d6d3ff;
+    background: linear-gradient(135deg, #f0efff 0%, #fafaff 65%, #fff 100%);
+}
+
+.resumo-kpi-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+}
+
+.resumo-kpi-label {
+    color: #64748b;
+    font-size: .825rem;
+    font-weight: 600;
+}
+
+.resumo-kpi-value {
+    color: #252943;
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+}
+
+.resumo-kpi-value--positive {
+    color: #15803d;
+}
+
+.resumo-kpi-value--negative {
+    color: #b91c1c;
+}
+
+.resumo-kpi-value--primary {
+    color: #4338ca;
+}
+
+/* Charts grid */
+.resumo-charts-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    gap: 1.25rem;
+}
+
+.resumo-chart-box {
+    position: relative;
+    min-height: 20rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.resumo-chart-box--pie {
+    min-height: 20rem;
+}
+
+.resumo-chart-canvas {
+    width: 100%;
+    height: 20rem;
+}
+
+.resumo-chart-pie {
+    width: 100%;
+    max-width: 21rem;
+}
+
+/* Table toolbars & controls */
+.resumo-table-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .65rem;
+}
+
+.resumo-search-box {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.resumo-search-box .pi {
+    position: absolute;
+    left: .8rem;
+    color: #94a3b8;
+    font-size: .85rem;
+    pointer-events: none;
+}
+
+.resumo-search-input.p-inputtext {
+    width: 14rem;
+    padding: .55rem .8rem .55rem 2.2rem;
+    border-radius: .65rem;
+    font-size: .875rem;
+}
+
+.resumo-action-btn.p-button {
+    border-radius: .7rem;
+    padding: .6rem 1rem;
+    font-size: .875rem;
+}
+
+.resumo-meta-pills {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: .25rem;
+}
+
+.resumo-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .2rem .6rem;
+    border-radius: 2rem;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: .78rem;
+    font-weight: 600;
+}
+
+.resumo-pill--success {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.resumo-pill--danger {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.resumo-pill--primary {
+    background: #eef2ff;
+    color: #4338ca;
+}
+
+/* DataTable overrides */
+.resumo-table-wrapper {
+    overflow-x: auto;
+}
+
+.resumo-table.p-datatable .p-datatable-thead > tr > th {
+    background: #f8fafc;
+    color: #475569;
+    font-size: .8rem;
+    font-weight: 700;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    border-color: #efeff7;
+    padding: .85rem 1rem;
+}
+
+.resumo-table.p-datatable .p-datatable-tbody > tr > td {
+    padding: .85rem 1rem;
+    border-color: #f1f5f9;
+    color: #334155;
+    font-size: .9rem;
+    vertical-align: middle;
+}
+
+.resumo-table.p-datatable .p-datatable-tbody > tr:hover {
+    background: #fafaff;
+}
+
+.resumo-table.p-datatable .p-datatable-tfoot > tr > td {
+    background: #f8fafc;
+    color: #252943;
+    font-weight: 700;
+    border-top: 1px solid #e2e5f0;
+    padding: .9rem 1rem;
+}
+
+.resumo-table.p-datatable .p-paginator {
+    border: 0;
+    border-top: 1px solid #efeff7;
+    padding: .75rem 1rem;
+    background: #fff;
+}
+
+.resumo-currency {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.resumo-currency--positive {
+    color: #15803d;
+}
+
+.resumo-currency--negative {
+    color: #252943;
+}
+
+.resumo-row-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+}
+
+.resumo-row-btn.p-button {
+    width: 2.25rem;
+    height: 2.25rem;
+}
+
+.resumo-status-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    border-radius: 999px;
+}
+
+.resumo-status-toggle:hover .p-tag {
+    filter: brightness(.95);
+}
+
+/* Empty states */
+.resumo-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem 1.5rem;
+    text-align: center;
+}
+
+.resumo-empty-icon {
+    display: grid;
+    place-items: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 1rem;
+    background: #eeecff;
+    color: #6558e8;
+    margin-bottom: 1rem;
+}
+
+.resumo-empty-icon .pi {
+    font-size: 1.5rem;
+}
+
+.resumo-empty h3 {
+    margin: 0 0 .35rem;
+    color: #252943;
+    font-size: 1.05rem;
+    font-weight: 600;
+}
+
+.resumo-empty p {
+    margin: 0 0 1.25rem;
+    color: #72768c;
+    font-size: .875rem;
+    line-height: 1.5;
+    max-width: 26rem;
+}
+
+/* Rateio filter bar */
+.rateio-filter-bar {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding: 1.25rem 1.5rem;
+    border: 1px solid #e2e5f0;
+    border-radius: 1.25rem;
+    background: #fff;
+    box-shadow: 0 3px 12px rgba(30, 41, 59, .035);
+}
+
+.rateio-filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: .45rem;
+    min-width: min(100%, 18rem);
+}
+
+.rateio-filter-label {
+    color: #363b52;
+    font-size: .85rem;
+    font-weight: 600;
+}
+
+.rateio-filter-dropdown.p-dropdown {
+    width: 100%;
+    border-radius: .65rem;
+}
+
+.rateio-filter-hint {
+    margin: 0;
+    color: #72768c;
+    font-size: .825rem;
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+}
+
+/* Transaction Editor Sidebar (matches Carteira .wallet-editor) */
+.transaction-editor.p-sidebar {
+    width: min(32rem, 100%);
+    font-family: var(--font-family, Arial, sans-serif);
+}
+
+.transaction-editor .p-sidebar-header {
+    padding: 1.5rem;
+    border-bottom: 1px solid #eceef5;
+}
+
+.transaction-editor .p-sidebar-header h2 {
+    margin: 0;
+    color: #252943;
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.transaction-editor .p-sidebar-content {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+}
+
+.transaction-editor-form {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.transaction-editor-fields {
+    flex: 1;
+    padding: 1.5rem;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1.15rem;
+}
+
+.transaction-editor-intro {
+    display: flex;
+    align-items: center;
+    gap: .85rem;
+    padding: .9rem 1rem;
+    border: 1px solid #ecebf8;
+    border-radius: .9rem;
+    background: #fafaff;
+}
+
+.transaction-editor-intro p {
+    margin: 0;
+    color: #64748b;
+    font-size: .85rem;
+    line-height: 1.45;
+}
+
+.transaction-form-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.transaction-field {
+    display: flex;
+    flex-direction: column;
+    gap: .45rem;
+    min-width: 0;
+}
+
+.transaction-field-label {
+    color: #363b52;
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.transaction-field-required {
+    color: #dc2626;
+    margin-left: .2rem;
+}
+
+.transaction-field .p-inputtext,
+.transaction-field .p-dropdown,
+.transaction-field .p-calendar,
+.transaction-field .p-inputnumber,
+.transaction-field .p-inputnumber-input,
+.transaction-field .p-inputtextarea {
+    width: 100%;
+    border-radius: .65rem;
+}
+
+.transaction-field .p-calendar .p-inputtext {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+.transaction-field .p-calendar .p-datepicker-trigger {
+    border-top-right-radius: .65rem;
+    border-bottom-right-radius: .65rem;
+}
+
+.transaction-editor-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: .75rem;
+    padding: 1.15rem 1.5rem;
+    border-top: 1px solid #eceef5;
+    background: #fff;
+}
+
+.transaction-editor-actions .p-button {
+    border-radius: .65rem;
+    font-size: .875rem;
+}
+
+@media (max-width: 960px) {
+    .resumo-charts-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .resumo-header {
+        padding: 1.1rem;
+    }
+
+    .resumo-card-header,
+    .resumo-card-body,
+    .rateio-filter-bar {
+        padding: 1rem;
+    }
+
+    .resumo-search-input.p-inputtext {
+        width: 100%;
+    }
+
+    .resumo-table-actions {
+        width: 100%;
+    }
+
+    .resumo-search-box {
+        flex: 1;
+    }
+
+    .transaction-form-row {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .resumo-kpi-card,
+    .resumo-tabs.p-tabview .p-tabview-nav li .p-tabview-nav-link {
+        transition: none;
+    }
+
+    .resumo-kpi-card:hover {
+        transform: none;
+    }
+}

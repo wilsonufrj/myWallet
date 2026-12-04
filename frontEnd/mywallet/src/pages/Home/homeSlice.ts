@@ -1,23 +1,26 @@
 import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
 
-import { Usuario } from "../../Domain/Usuario";
-import { RootState } from "../../redux/store";
-import axios from "axios";
+import { Carteira } from "../../domain/Carteira";
+import { api } from "../../services/api";
 
-interface ITransacao {
+export interface ITransacao {
     id: number;
     descricao: string;
     valor: number;
     data: string;
+    banco?: string;
+    status?: string;
+    tipoGasto?: string;
 }
 
-interface ITransacaoGastos extends ITransacao {
+export interface ITransacaoGastos extends ITransacao {
     tipoGasto: string;
     responsavel: string;
     status: string;
+    banco: string;
 }
 
-interface IBalanco {
+export interface IBalanco {
     saldoAtual: number;
     saldoInvestimentoMes: number;
     saldoMesSeguinte: number;
@@ -85,20 +88,26 @@ const atualizaBalanco = (estadoAtual: IDadosMes,
 const initialState: IDadosMes = {
 
     nomeMes: "Janeiro",
-    balanco: {} as IBalanco,
+    balanco: {
+        saldoAtual: 0,
+        saldoInvestimentoMes: 0,
+        saldoMesSeguinte: 0,
+        gasto: 0,
+        ganhosMes: 0,
+    },
     planilhas: {
         gastos: [],
         ganhos: []
     }
 }
 
-export const getDadosUsuario = createAsyncThunk("getDadosUsuario", async (_, { getState }) => {
-    const state = getState() as RootState;
-    const idUsuario: number = state.auth.idUsuario;
+const nextId = (items: { id: number }[]) => {
+    const maxId = items.reduce((max, item) => (item.id > max ? item.id : max), 0);
+    return maxId + 1;
+};
 
-    const response = await axios.get(`http://localhost:8082/api/carteira/${idUsuario}`);
-
-    return response.data;
+export const getDadosUsuario = createAsyncThunk("getDadosUsuario", async () => {
+    return (await api.get<Carteira[]>("/api/wallet")).data;
 })
 
 export const homeSlice = createSlice({
@@ -106,15 +115,17 @@ export const homeSlice = createSlice({
     initialState,
     reducers: {
         adicionarEditarGastos: (state: IDadosMes, action: PayloadAction<ITransacaoGastos>) => {
-            const auxGastos = [...state.planilhas.gastos,];
+            const auxGastos = [...state.planilhas.gastos];
+            const payload = action.payload.id
+                ? action.payload
+                : { ...action.payload, id: nextId(auxGastos) };
 
-            let indexTransacao = auxGastos.findIndex((transacao) => transacao.id === action.payload.id);
+            let indexTransacao = auxGastos.findIndex((transacao) => transacao.id === payload.id);
 
             if (indexTransacao < 0) {
-                auxGastos.push(action.payload)
+                auxGastos.push(payload)
             } else {
-                auxGastos[indexTransacao] = action.payload
-
+                auxGastos[indexTransacao] = payload
             }
 
             return {
@@ -140,17 +151,18 @@ export const homeSlice = createSlice({
             };
         },
         adicionarEditarGanhos: (state, action: PayloadAction<ITransacao>) => {
-            const auxGanhos = [...state.planilhas.ganhos,];
+            const auxGanhos = [...state.planilhas.ganhos];
+            const payload = action.payload.id
+                ? action.payload
+                : { ...action.payload, id: nextId(auxGanhos) };
 
-            let indexTransacao = auxGanhos.findIndex((transacao) => transacao.id === action.payload.id);
+            let indexTransacao = auxGanhos.findIndex((transacao) => transacao.id === payload.id);
 
             if (indexTransacao < 0) {
-                auxGanhos.push(action.payload)
+                auxGanhos.push(payload)
             } else {
-                auxGanhos[indexTransacao] = action.payload
-
+                auxGanhos[indexTransacao] = payload
             }
-
 
             return {
                 ...state,
@@ -177,7 +189,7 @@ export const homeSlice = createSlice({
         },
     },
     extraReducers: (builder) => {
-        builder.addCase(getDadosUsuario.fulfilled, (state, action: PayloadAction<Usuario>) => {
+        builder.addCase(getDadosUsuario.fulfilled, (state, action: PayloadAction<Carteira[]>) => {
             console.log("Adicionando/Atualizando Gastos", action.payload)
         })
     }

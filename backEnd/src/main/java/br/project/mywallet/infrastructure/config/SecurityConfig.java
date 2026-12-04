@@ -6,6 +6,7 @@ import br.project.mywallet.infrastructure.security.*;
 import com.nimbusds.jose.jwk.*;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import java.security.Signature;
+import java.security.KeyPairGenerator;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import java.time.Clock;
@@ -57,6 +58,20 @@ public class SecurityConfig {
     }
 
     @Bean
+    @Profile("dev & !prod")
+    public RSAKey developmentSigningKey(AuthProperties properties) throws Exception {
+        if (properties.privateKey() != null || properties.publicKey() != null) {
+            return signingKey(properties);
+        }
+        var generator = KeyPairGenerator.getInstance("RSA");
+        generator.initialize(2048);
+        var pair = generator.generateKeyPair();
+        return new RSAKey.Builder((RSAPublicKey) pair.getPublic())
+                .privateKey((RSAPrivateKey) pair.getPrivate()).build();
+    }
+
+    @Bean
+    @Profile("!dev | prod")
     public RSAKey signingKey(AuthProperties properties) throws Exception {
         if (properties.privateKey() == null || properties.publicKey() == null)
             throw new IllegalArgumentException("JWT_PRIVATE_KEY_LOCATION and JWT_PUBLIC_KEY_LOCATION are required");

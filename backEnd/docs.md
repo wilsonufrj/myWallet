@@ -175,7 +175,13 @@ comum. As variáveis `SERVER_PORT`, `SPRING_JPA_HIBERNATE_DDL_AUTO`,
 `SPRING_JPA_PROPERTIES_HIBERNATE_DIALECT`, `SPRING_FLYWAY_LOCATIONS` e
 `SPRING_FLYWAY_ENABLED` permitem sobrescrever esses valores quando necessário.
 
-A aplicação exige um par RSA persistente de pelo menos 2048 bits. As chaves não
+No perfil `dev`, deixar `JWT_PRIVATE_KEY_LOCATION` e `JWT_PUBLIC_KEY_LOCATION`
+vazias gera um par RSA de 2048 bits em memória, sem arquivos ou diretórios.
+O par muda a cada reinício, invalidando os access tokens anteriores; faça login
+novamente ou renove o token. Se uma localização for configurada, ambas são exigidas
+e o par informado é validado normalmente.
+
+Em produção, a aplicação exige um par RSA persistente de pelo menos 2048 bits. As chaves não
 são geradas automaticamente em produção; arquivos ausentes, inválidos, fracos
 ou incompatíveis impedem a inicialização. Gerar fora do repositório:
 
@@ -196,8 +202,8 @@ JWTs assinados pelo par anterior.
 
 | Variável | Padrão |
 | --- | --- |
-| `JWT_PRIVATE_KEY_LOCATION` | Obrigatória; PEM PKCS#8 |
-| `JWT_PUBLIC_KEY_LOCATION` | Obrigatória; PEM X.509 |
+| `JWT_PRIVATE_KEY_LOCATION` | Opcional em dev; obrigatória em produção; PEM PKCS#8 |
+| `JWT_PUBLIC_KEY_LOCATION` | Opcional em dev; obrigatória em produção; PEM X.509 |
 | `JWT_ISSUER` | `mywallet` |
 | `JWT_AUDIENCE` | `mywallet-api` |
 | `JWT_ACCESS_TTL` | `15m` |
