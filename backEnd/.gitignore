@@ -1,0 +1,43 @@
+# Artefatos de compilação e testes (Java/Maven)
+/target/
+*.class
+
+# Logs e diagnósticos da JVM
+*.log
+/logs/
+hs_err_pid*
+replay_pid*
+*.hprof
+
+# Configurações locais de IDEs
+/.idea/
+*.iml
+*.ipr
+*.iws
+/.vscode/
+/.settings/
+/.classpath
+/.project
+/bin/
+
+# Variáveis de ambiente e configurações locais
+.env
+.env.*
+!.env.example
+!.env.*.example
+/src/main/resources/application-local.properties
+/src/main/resources/application-local.yml
+/src/main/resources/application-local.yaml
+
+# Arquivos temporários e do sistema operacional
+*.tmp
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Chaves criptográficas locais
+*.pem
+*.key

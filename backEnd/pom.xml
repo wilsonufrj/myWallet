@@ -8,7 +8,7 @@
         <version>3.4.1</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
-    <groupId>br.projeto</groupId>
+    <groupId>br.project</groupId>
     <artifactId>mywallet</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>My Wallet</name>
@@ -17,6 +17,19 @@
         <java.version>17</java.version>
     </properties>
     <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
@@ -60,7 +73,7 @@
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-core</artifactId>
-            <version>9.22.0</version> <!-- Certifique-se de usar uma versão recente e estável -->
+            <version>9.22.0</version> <!-- Use a recent stable version -->
         </dependency>
 
           <!-- MapStruct -->
@@ -70,7 +83,7 @@
             <version>1.5.5.Final</version>
         </dependency>
 
-        <!-- Processador de anotações para geração de código -->
+        <!-- Annotation processor for code generation -->
         <dependency>
             <groupId>org.mapstruct</groupId>
             <artifactId>mapstruct-processor</artifactId>
@@ -112,7 +125,7 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.8.1</version>
                 <configuration>
-                    <source>17</source>  <!-- Ajuste para a versão do seu Java -->
+                    <source>17</source>  <!-- Match the Java version -->
                     <target>17</target>
                     <annotationProcessorPaths>
                         <path>
