@@ -6,14 +6,19 @@ import { Button } from "primereact/button";
 import { Dropdown } from "primereact/dropdown";
 import { Calendar } from "primereact/calendar";
 import { useAppDispatch } from "../redux/hooks";
-import { adicionarEditarGanhos } from "../pages/Home/homeSlice";
+import { adicionarEditarGanhos, transactionToView } from "../pages/Home/homeSlice";
 import { ITransacao } from "../pages/Mes/Rateio";
 import { IDropdown } from "./TransacaoGastosDialog";
+import { Transacao } from "../domain/Transacao";
+import { api, apiErrorMessage } from "../services/api";
+import { parseTransactionDate as parseDate, toIsoDate, transactionPayload } from "../services/transactions";
 
 interface PropsTransacaoGanhosDialog {
     transacao: ITransacao | null;
     dialogState: boolean;
     setDialogState: (open: boolean) => void;
+    monthUuid?: string;
+    onTransactionSaved?: () => void;
 }
 
 const DEFAULT_BANCOS: IDropdown[] = [
@@ -27,19 +32,15 @@ const DEFAULT_BANCOS: IDropdown[] = [
     { name: 'Caixa', code: 'Caixa' },
 ];
 
-const parseDate = (value?: string): Date => {
-    if (!value) return new Date();
-    const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
-};
-
 const TransacaoGanhosDialog: React.FC<PropsTransacaoGanhosDialog> = ({
     transacao,
     dialogState,
     setDialogState,
+    monthUuid,
+    onTransactionSaved,
 }) => {
     const dispatch = useAppDispatch();
-    const isEditing = Boolean(transacao?.id);
+    const isEditing = Boolean(transacao?.id || transacao?.uuid);
 
     const [data, setData] = useState<Date>(() => parseDate(transacao?.data));
     const [descricao, setDescricao] = useState<string>(transacao?.descricao || '');
@@ -48,6 +49,7 @@ const TransacaoGanhosDialog: React.FC<PropsTransacaoGanhosDialog> = ({
         typeof transacao?.valor === 'number' ? transacao.valor : null
     );
     const [error, setError] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
 
     useEffect(() => {
         if (!dialogState) return;
@@ -56,14 +58,17 @@ const TransacaoGanhosDialog: React.FC<PropsTransacaoGanhosDialog> = ({
         setBanco(transacao?.banco || '');
         setValor(typeof transacao?.valor === 'number' ? transacao.valor : null);
         setError(null);
+        setSaving(false);
     }, [transacao, dialogState]);
 
     const hideDialog = () => {
+        if (saving) return;
         setDialogState(false);
     };
 
-    const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
+        if (saving) return;
         if (!descricao.trim()) {
             setError('Informe uma descrição para o ganho.');
             return;
@@ -72,16 +77,39 @@ const TransacaoGanhosDialog: React.FC<PropsTransacaoGanhosDialog> = ({
             setError('Informe um valor maior que zero.');
             return;
         }
-        dispatch(adicionarEditarGanhos({
-            id: transacao?.id || 0,
-            data: data.toISOString(),
-            descricao: descricao.trim(),
-            banco: banco || 'Não informado',
-            valor,
-            tipoGasto: 'Receita',
-            status: 'Pago',
-        }));
-        setDialogState(false);
+        if (isEditing && !transacao?.uuid) {
+            setError('Este ganho não possui identificação no servidor. Recarregue a página e tente novamente.');
+            return;
+        }
+        let payload;
+        try {
+            payload = transactionPayload({
+                ...transacao,
+                id: transacao?.id || 0,
+                data: toIsoDate(data),
+                descricao,
+                banco,
+                valor,
+                status: transacao?.status || 'Pago',
+            }, true, monthUuid);
+        } catch (err) {
+            setError((err as Error).message);
+            return;
+        }
+        setSaving(true);
+        setError(null);
+        try {
+            const { data: saved } = transacao?.uuid
+                ? await api.put<Transacao>(`/api/transaction/${transacao.uuid}`, payload)
+                : await api.post<Transacao>('/api/transaction', payload);
+            dispatch(adicionarEditarGanhos(transactionToView(saved, transacao?.id || 0, payload.month.uuid)));
+            onTransactionSaved?.();
+            setDialogState(false);
+        } catch (err) {
+            setError(apiErrorMessage(err, 'Não foi possível salvar o ganho.'));
+        } finally {
+            setSaving(false);
+        }
     };
 
     return (
@@ -90,12 +118,15 @@ const TransacaoGanhosDialog: React.FC<PropsTransacaoGanhosDialog> = ({
             position="right"
             className="transaction-editor"
             blockScroll
+            dismissable={!saving}
+            closeOnEscape={!saving}
+            showCloseIcon={!saving}
             header={<h2 id="ganho-editor-title">{isEditing ? 'Editar ganho' : 'Novo ganho'}</h2>}
             aria-labelledby="ganho-editor-title"
             ariaCloseLabel="Fechar painel"
             onHide={hideDialog}
         >
-            <form className="transaction-editor-form" onSubmit={handleSubmit}>
+            <form className="transaction-editor-form" onSubmit={handleSubmit} aria-busy={saving}>
                 <div className="transaction-editor-fields">
                     <div className="transaction-editor-intro">
                         <span className="resumo-card-icon resumo-card-icon--success">
@@ -114,6 +145,7 @@ const TransacaoGanhosDialog: React.FC<PropsTransacaoGanhosDialog> = ({
                                 Data<span className="transaction-field-required" aria-hidden="true">*</span>
                             </label>
                             <Calendar
+                                disabled={saving}
                                 inputId="ganho-data"
                                 value={data}
                                 dateFormat="dd/mm/yy"
@@ -131,6 +163,7 @@ const TransacaoGanhosDialog: React.FC<PropsTransacaoGanhosDialog> = ({
                                 Valor<span className="transaction-field-required" aria-hidden="true">*</span>
                             </label>
                             <InputNumber
+                                disabled={saving}
                                 inputId="ganho-valor"
                                 value={valor}
                                 onValueChange={(e) => setValor(e.value ?? null)}
@@ -148,6 +181,7 @@ const TransacaoGanhosDialog: React.FC<PropsTransacaoGanhosDialog> = ({
                             Banco / Conta
                         </label>
                         <Dropdown
+                            disabled={saving}
                             inputId="ganho-banco"
                             value={banco}
                             onChange={(e) => setBanco(e.value)}
@@ -165,6 +199,7 @@ const TransacaoGanhosDialog: React.FC<PropsTransacaoGanhosDialog> = ({
                             Descrição<span className="transaction-field-required" aria-hidden="true">*</span>
                         </label>
                         <InputTextarea
+                            disabled={saving}
                             id="ganho-descricao"
                             value={descricao}
                             onChange={(e) => setDescricao(e.target.value)}
@@ -184,12 +219,15 @@ const TransacaoGanhosDialog: React.FC<PropsTransacaoGanhosDialog> = ({
                         type="button"
                         outlined
                         severity="secondary"
+                        disabled={saving}
                         onClick={hideDialog}
                     />
                     <Button
                         label={isEditing ? 'Salvar alterações' : 'Salvar ganho'}
                         type="submit"
                         icon="pi pi-check"
+                        disabled={saving}
+                        loading={saving}
                     />
                 </div>
             </form>

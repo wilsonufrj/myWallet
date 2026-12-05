@@ -2,33 +2,33 @@ import React, { useMemo } from "react";
 import { Chart } from "primereact/chart";
 
 interface IPropsPieChart {
-    gasto?: number;
-    saldoMesSeguinte?: number;
-    saldoInvestimentoMes?: number;
+    debitExpenseTotal?: number;
+    creditExpenseTotal?: number;
+    investmentTotal?: number;
 }
 
 const PieChart: React.FC<IPropsPieChart> = ({
-    gasto = 0,
-    saldoMesSeguinte = 0,
-    saldoInvestimentoMes = 0,
+    debitExpenseTotal = 0,
+    creditExpenseTotal = 0,
+    investmentTotal = 0,
 }) => {
-    const gastoSafe = Math.max(0, gasto);
-    const saldoSeguinteSafe = Math.max(0, saldoMesSeguinte);
-    const investimentoSafe = Math.max(0, saldoInvestimentoMes);
-    const hasData = gastoSafe > 0 || saldoSeguinteSafe > 0 || investimentoSafe > 0;
+    const debitExpenseTotalSafe = Math.max(0, debitExpenseTotal);
+    const creditSafe = Math.max(0, creditExpenseTotal);
+    const investmentSafe = Math.max(0, investmentTotal);
+    const hasData = debitExpenseTotalSafe > 0 || creditSafe > 0 || investmentSafe > 0;
 
     const chartData = useMemo(() => ({
-        labels: ['Gastos', 'Passar o mês seguinte', 'Investimentos'],
+        labels: ['Débito', 'Crédito', 'Investimentos'],
         datasets: [
             {
-                data: [gastoSafe, saldoSeguinteSafe, investimentoSafe],
+                data: [debitExpenseTotalSafe, creditSafe, investmentSafe],
                 backgroundColor: ['#ec4899', '#6366f1', '#22c55e'],
                 hoverBackgroundColor: ['#f472b6', '#818cf8', '#4ade80'],
                 borderWidth: 2,
                 borderColor: '#ffffff',
             },
         ],
-    }), [gastoSafe, saldoSeguinteSafe, investimentoSafe]);
+    }), [debitExpenseTotalSafe, creditSafe, investmentSafe]);
 
     const chartOptions = useMemo(() => ({
         plugins: {
@@ -48,7 +48,7 @@ const PieChart: React.FC<IPropsPieChart> = ({
             <div className="resumo-empty">
                 <span className="resumo-empty-icon"><i className="pi pi-chart-pie" aria-hidden="true" /></span>
                 <h3>Sem dados para distribuição</h3>
-                <p>Os valores de gastos, investimentos e saldo aparecerão aqui conforme os lançamentos forem cadastrados.</p>
+                <p>Os compromissos em débito, crédito e investimentos aparecerão aqui conforme os lançamentos forem cadastrados.</p>
             </div>
         );
     }

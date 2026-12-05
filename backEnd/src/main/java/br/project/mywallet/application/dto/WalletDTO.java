@@ -1,5 +1,6 @@
 package br.project.mywallet.application.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.UUID;
 import java.util.List;
 
@@ -14,6 +15,19 @@ public class WalletDTO {
     private String name;
 
     private List<MonthDTO> months;
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private List<WalletYearDTO> years;
+
+    public List<WalletYearDTO> getYears() { return years; }
+    public void setYears(List<WalletYearDTO> years) { this.years = years; }
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private List<CreditCardDTO> creditCards;
+
+    public List<CreditCardDTO> getCreditCards() { return creditCards; }
+
+    public void setCreditCards(List<CreditCardDTO> creditCards) { this.creditCards = creditCards; }
 
     public WalletDTO() {
     }

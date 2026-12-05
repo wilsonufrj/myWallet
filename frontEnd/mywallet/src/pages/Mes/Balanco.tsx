@@ -1,14 +1,11 @@
 import React from "react";
 import PieChart from "../../components/PieChart";
 import BarChart from "../../components/BarChart";
+import { MonthBalance } from "../../domain/MonthBalance";
 import { ITransacaoGastos } from "./Rateio";
 
 interface IPropsBalanco {
-    ganhosMes: number;
-    saldoMesSeguinte: number;
-    saldoInvestimentoMes: number;
-    saldoAtual: number;
-    gasto: number;
+    balance: MonthBalance;
     dadosGastos: ITransacaoGastos[];
 }
 
@@ -17,14 +14,10 @@ const formatCurrency = (value: number) => {
     return safe.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 };
 
-const Balanco: React.FC<IPropsBalanco> = ({
-    ganhosMes,
-    saldoMesSeguinte,
-    saldoInvestimentoMes,
-    saldoAtual,
-    gasto,
-    dadosGastos,
-}) => {
+const Balanco: React.FC<IPropsBalanco> = ({ balance, dadosGastos }) => {
+    const { incomeTotal: ganhosMes, investmentTotal: saldoInvestimentoMes,
+        availableBalance: saldoAtual, expenseTotal: gasto } = balance;
+    const saldoMesSeguinte = balance.nextMonth.projectedBalance;
     const cards = [
         {
             label: "Ganhos do mês",
@@ -51,11 +44,11 @@ const Balanco: React.FC<IPropsBalanco> = ({
             highlight: false,
         },
         {
-            label: "Passar o mês seguinte",
+            label: "Saldo previsto do mês seguinte",
             value: saldoMesSeguinte,
             icon: "pi pi-forward",
             iconTone: "resumo-card-icon--warning",
-            valueTone: "",
+            valueTone: saldoMesSeguinte < 0 ? "resumo-kpi-value--negative" : "",
             highlight: false,
         },
         {
@@ -74,6 +67,7 @@ const Balanco: React.FC<IPropsBalanco> = ({
                 {cards.map(card => (
                     <article
                         key={card.label}
+                        aria-label={card.label}
                         className={`resumo-kpi-card${card.highlight ? ' resumo-kpi-card--highlight' : ''}`}
                     >
                         <div className="resumo-kpi-top">
@@ -85,6 +79,19 @@ const Balanco: React.FC<IPropsBalanco> = ({
                         <span className={`resumo-kpi-value ${card.valueTone}`}>
                             {formatCurrency(card.value)}
                         </span>
+                        {card.label === 'Ganhos do mês' && <p className="resumo-kpi-note">
+                            Recebidos: {formatCurrency(balance.receivedIncomeTotal)}
+                        </p>}
+                        {card.label === 'Gastos' && <dl className="resumo-expense-breakdown">
+                            <div><dt>Gastos no débito</dt><dd>{formatCurrency(balance.debitExpenseTotal)}</dd></div>
+                            <div><dt>Pago com crédito</dt><dd>{formatCurrency(balance.creditExpenseTotal)}</dd></div>
+                            <div><dt>Investimentos</dt><dd>{formatCurrency(balance.investmentTotal)}</dd></div>
+                        </dl>}
+                        {card.label === 'Investimentos' && <p className="resumo-kpi-note">Pagos e pendentes</p>}
+                        {card.label === 'Saldo previsto do mês seguinte' && <p className="resumo-kpi-note">
+                            Previsão para {String(balance.nextMonth.month).padStart(2, '0')}/{balance.nextMonth.year}, incluindo o crédito deste mês
+                        </p>}
+                        {card.highlight && <p className="resumo-kpi-note">Ganhos do mês menos gastos no débito</p>}
                     </article>
                 ))}
             </div>
@@ -98,7 +105,7 @@ const Balanco: React.FC<IPropsBalanco> = ({
                             </span>
                             <div>
                                 <h2 className="resumo-card-title">Gastos por dia do mês</h2>
-                                <p className="resumo-card-subtitle">Comparativo diário entre débito, crédito e investimentos</p>
+                                <p className="resumo-card-subtitle">Lançamentos por data da compra, incluindo compras para faturas futuras</p>
                             </div>
                         </div>
                     </div>
@@ -115,15 +122,15 @@ const Balanco: React.FC<IPropsBalanco> = ({
                             </span>
                             <div>
                                 <h2 className="resumo-card-title">Distribuição do orçamento</h2>
-                                <p className="resumo-card-subtitle">Proporção entre gastos, saldo e investimentos</p>
+                                <p className="resumo-card-subtitle">Compromissos do mês em débito, crédito e investimentos</p>
                             </div>
                         </div>
                     </div>
                     <div className="resumo-card-body">
                         <PieChart
-                            gasto={gasto}
-                            saldoMesSeguinte={saldoMesSeguinte}
-                            saldoInvestimentoMes={saldoInvestimentoMes}
+                            debitExpenseTotal={balance.debitExpenseTotal}
+                            creditExpenseTotal={balance.creditExpenseTotal}
+                            investmentTotal={balance.investmentTotal}
                         />
                     </div>
                 </section>

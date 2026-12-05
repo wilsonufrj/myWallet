@@ -9,10 +9,11 @@ import homeReducer from './pages/Home/homeSlice';
 import App from './App';
 import { store } from './redux/store';
 import { loginUser, sessionExpired } from './pages/Login/authSlice';
-import { api, apiErrorMessage, endSession, login, restoreSession } from './services/api';
+import { api, apiErrorMessage, endSession, login, register, restoreSession } from './services/api';
 
 jest.mock('./services/api', () => ({
     login: jest.fn(),
+    register: jest.fn(),
     restoreSession: jest.fn(),
     endSession: jest.fn(),
     setSessionExpiredHandler: jest.fn(),

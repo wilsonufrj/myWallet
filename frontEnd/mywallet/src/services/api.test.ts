@@ -1,5 +1,5 @@
 import { AxiosError, AxiosRequestConfig } from 'axios';
-import { api, endSession, login, restoreSession, setSessionExpiredHandler } from './api';
+import { api, apiErrorMessage, endSession, login, register, restoreSession, setSessionExpiredHandler } from './api';
 
 const mockAdapter = jest.fn();
 
@@ -27,6 +27,7 @@ function response(request: AxiosRequestConfig, data: unknown, status = 200) {
 
 function normalResponse(request: AxiosRequestConfig) {
     if (request.url === '/api/auth/csrf') return response(request, { token: 'csrf-token', headerName: 'X-XSRF-TOKEN' });
+    if (request.url === '/api/auth/register') return response(request, user, 201);
     if (request.url === '/api/auth/login' || request.url === '/api/auth/refresh') {
         return response(request, { accessToken: `access-${++tokenNumber}`, tokenType: 'Bearer', expiresIn: 900 });
     }
@@ -145,4 +146,38 @@ test('discards responses from requests sent before logout', async () => {
     await endSession();
     complete();
     await expect(pending).rejects.toMatchObject({ code: 'ERR_CANCELED' });
+});
+
+test('registers a new user with CSRF and cookies', async () => {
+    const payload = {
+        username: 'wilson',
+        name: 'Wilson',
+        email: 'test@example.com',
+        password: 'strong-password-123',
+        birthDate: '1990-05-10',
+    };
+    await expect(register(payload)).resolves.toEqual(user);
+    expect(requests.map(request => request.url)).toEqual(['/api/auth/csrf', '/api/auth/register']);
+    expect(JSON.parse(requests[1].data)).toEqual(payload);
+    expect(requests[1].headers?.['X-XSRF-TOKEN']).toBe('csrf-token');
+    expect(requests.every(request => request.withCredentials)).toBe(true);
+});
+
+test('maps 409 registration conflicts to a Portuguese error message', async () => {
+    responder = request => request.url === '/api/auth/register'
+        ? response(request, { detail: 'Username or email is already registered' }, 409) : normalResponse(request);
+    let caughtError: unknown;
+    try {
+        await register({
+            username: 'wilson',
+            name: 'Wilson',
+            email: 'test@example.com',
+            password: 'strong-password-123',
+            birthDate: null,
+        });
+    } catch (error) {
+        caughtError = error;
+    }
+    expect(caughtError).toBeDefined();
+    expect(apiErrorMessage(caughtError, 'Erro')).toBe('Usuário ou e-mail já cadastrado.');
 });

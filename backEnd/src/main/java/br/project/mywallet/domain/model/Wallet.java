@@ -1,5 +1,7 @@
 package br.project.mywallet.domain.model;
 
+import java.util.ArrayList;
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.util.UUID;
 import jakarta.persistence.*;
@@ -40,10 +42,48 @@ public class Wallet {
         this.owner = owner;
     }
 
-    @OneToMany(mappedBy = "wallet",
-            cascade = CascadeType.ALL,
-            orphanRemoval = true)
-    private List<Month> months;
+    @OneToMany(mappedBy = "wallet")
+    private List<Month> months = new ArrayList<>();
+
+    @OneToMany(mappedBy = "wallet", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("year ASC")
+    @JsonIgnore
+    private List<WalletYear> years = new ArrayList<>();
+
+    @JsonIgnore
+    public List<WalletYear> getYears() { return years; }
+
+    public WalletYear addYear(Integer value) {
+        if (years.stream().anyMatch(year -> year.getYear().equals(value))) {
+            throw new IllegalStateException("A year already exists for this wallet");
+        }
+        WalletYear year = new WalletYear(this, value);
+        years.add(year);
+        return year;
+    }
+
+    public void initializeProjection(int creationYear) {
+        if (creationYear < 1 || creationYear > 9998) {
+            throw new IllegalArgumentException("Creation year must allow two projection years");
+        }
+        for (int value = creationYear; value <= creationYear + 1; value++) {
+            addYear(value).fillMonths();
+        }
+    }
+
+    @OneToMany(mappedBy = "wallet", cascade = CascadeType.ALL, orphanRemoval = true)
+    @JsonIgnore
+    private List<RecurringTransaction> recurringTransactions = new ArrayList<>();
+
+    @JsonIgnore
+    public List<RecurringTransaction> getRecurringTransactions() { return recurringTransactions; }
+
+    @OneToMany(mappedBy = "wallet")
+    @JsonIgnore
+    private List<CreditCard> creditCards = new ArrayList<>();
+
+    @JsonIgnore
+    public List<CreditCard> getCreditCards() { return creditCards; }
 
     public Wallet() {
     }

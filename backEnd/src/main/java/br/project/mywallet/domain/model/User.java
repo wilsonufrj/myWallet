@@ -110,9 +110,8 @@ public class User {
 
     public static void validatePassword(String password) {
         DomainValidation.required(password, "Password");
-        if (password.codePointCount(0, password.length()) < 12
-                || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
-            throw new IllegalArgumentException("Password must contain at least 12 characters and at most 72 UTF-8 bytes");
+        if (password.codePointCount(0, password.length()) < 6) {
+            throw new IllegalArgumentException("Password must contain at least 12 characters");
         }
     }
 

@@ -1,5 +1,11 @@
 package br.project.mywallet.application.transactions.usecase;
 
+import br.project.mywallet.application.creditcard.usecase.CreditCardInvoiceLifecycle;
+
+import br.project.mywallet.application.wallet.usecase.WalletWriteLock;
+import br.project.mywallet.infrastructure.persistence.IRecurringOccurrenceRepository;
+import br.project.mywallet.application.creditcard.query.CreditCardQuery;
+
 import java.util.UUID;
 import br.project.mywallet.application.dto.TransactionDTO;
 import br.project.mywallet.application.transactions.query.TransactionQuery;
@@ -13,16 +19,27 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class TransactionUseCase {
+    private final CreditCardInvoiceLifecycle invoiceLifecycle;
     private final ITransactionRepository repository;
     private final TransactionMapper mapper;
     private final TransactionQuery query;
     private final MonthQuery parentQuery;
+    private final WalletWriteLock locks;
+    private final IRecurringOccurrenceRepository occurrences;
+    private final CreditCardQuery cards;
 
-    public TransactionUseCase(ITransactionRepository repository, TransactionMapper mapper, TransactionQuery query, MonthQuery parentQuery) {
+    public TransactionUseCase(ITransactionRepository repository, TransactionMapper mapper, TransactionQuery query, MonthQuery parentQuery,
+            WalletWriteLock locks,
+            IRecurringOccurrenceRepository occurrences, CreditCardQuery cards,
+            CreditCardInvoiceLifecycle invoiceLifecycle) {
+        this.invoiceLifecycle = invoiceLifecycle;
         this.repository = repository;
         this.mapper = mapper;
         this.query = query;
         this.parentQuery = parentQuery;
+        this.locks = locks;
+        this.occurrences = occurrences;
+        this.cards = cards;
     }
 
     public TransactionDTO create(TransactionDTO dto) {
@@ -31,32 +48,53 @@ public class TransactionUseCase {
         if (dto.getMonth() == null || dto.getMonth().getUuid() == null) {
             throw new IllegalArgumentException("Month is required");
         }
+        locks.forMonth(dto.getMonth().getUuid());
         entity.setMonth(parentQuery.getByUuid(dto.getMonth().getUuid()));
+        entity.setCreditCard(dto.getCreditCardUuid() == null ? null : cards.getByUuid(dto.getCreditCardUuid()));
+        entity.requireCreditCardForExpense();
         entity.validate();
-        return mapper.toDTO(repository.save(entity));
+        entity.attachToCreditCard();
+        repository.save(entity);
+        invoiceLifecycle.synchronize(entity.getMonth().getWallet());
+        return mapper.toDTO(entity);
     }
 
     public TransactionDTO update(UUID uuid, TransactionDTO dto) {
+        locks.forTransactionChange(uuid, dto.getMonth() == null ? null : dto.getMonth().getUuid());
         Transaction entity = query.getByUuid(uuid);
         if (dto.getMonth() == null || dto.getMonth().getUuid() == null) {
             throw new IllegalArgumentException("Month is required");
         }
-        entity.setMonth(parentQuery.getByUuid(dto.getMonth().getUuid()));
-        entity.setDate(dto.getDate());
-        entity.setDescription(dto.getDescription());
-        entity.setAmount(dto.getAmount());
-        entity.setInstallments(dto.getInstallments());
-        entity.setIncome(dto.getIncome());
-        entity.setBank(dto.getBank());
-        entity.setPaymentMethod(dto.getPaymentMethod());
-        entity.setStatus(dto.getStatus());
-        entity.setResponsiblePerson(dto.getResponsiblePerson());
-        entity.setTransactionType(dto.getTransactionType());
-        entity.validate();
-        return mapper.toDTO(repository.save(entity));
+        Transaction revision = mapper.toEntity(dto);
+        revision.setMonth(parentQuery.getByUuid(dto.getMonth().getUuid()));
+        revision.setCreditCard(dto.getCreditCardUuid() == null ? null : cards.getByUuid(dto.getCreditCardUuid()));
+        if (entity.getCreditCard() != null || entity.getTransactionType() != br.project.mywallet.domain.enums.TransactionType.CREDIT) {
+            revision.requireCreditCardForExpense();
+        }
+        var oldWallet = entity.getMonth().getWallet();
+        entity.revise(revision);
+        repository.save(entity);
+        invoiceLifecycle.synchronize(oldWallet);
+        if (!oldWallet.getUuid().equals(entity.getMonth().getWallet().getUuid())) {
+            invoiceLifecycle.synchronize(entity.getMonth().getWallet());
+        }
+        return mapper.toDTO(entity);
     }
 
     public void delete(UUID uuid) {
-        repository.delete(query.getByUuid(uuid));
+        locks.forTransactionChange(uuid, null);
+        Transaction entity = query.getByUuid(uuid);
+        entity.requireMutablePurchase();
+        if (entity.getRecurringOccurrence() != null) {
+            var occurrence = entity.getRecurringOccurrence();
+            occurrence.skip();
+            occurrences.saveAndFlush(occurrence);
+        }
+        entity.getMonth().getTransactions().remove(entity);
+        entity.detachFromCreditCard();
+        entity.setCreditCardInvoice(null);
+        repository.delete(entity);
+        repository.flush();
+        invoiceLifecycle.synchronize(entity.getMonth().getWallet());
     }
 }

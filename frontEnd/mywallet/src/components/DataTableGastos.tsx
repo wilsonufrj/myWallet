@@ -1,3 +1,4 @@
+import InvoicePaymentButton from "./InvoicePaymentButton";
 import React, { useMemo, useState } from "react";
 import { Column } from "primereact/column";
 import { DataTable } from "primereact/datatable";
@@ -8,13 +9,20 @@ import { Row } from "primereact/row";
 import { Tag } from "primereact/tag";
 import TransacaoGastosDialog from "./TransacaoGastosDialog";
 import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
+import CloneTransactionsButton from "./CloneTransactionsButton";
+import { api, apiErrorMessage } from "../services/api";
 import { useAppDispatch } from "../redux/hooks";
 import { removerGastos } from "../pages/Home/homeSlice";
+import { CartaoCredito } from "../domain/CartaoCredito";
 import { ITransacaoGastos } from "../pages/Mes/Rateio";
 
 interface IPropsDataTableGastos {
     transacoes: ITransacaoGastos[];
     titulo: string;
+    walletUuid?: string;
+    monthUuid?: string;
+    cartoes?: CartaoCredito[];
+    onTransactionsChanged?: () => void;
 }
 
 const formatCurrency = (value: number) => {
@@ -38,14 +46,29 @@ const tipoLabel = (tipo?: string) => {
     return tipo || '—';
 };
 
-const DataTableGastos: React.FC<IPropsDataTableGastos> = ({ transacoes, titulo }) => {
+const DataTableGastos: React.FC<IPropsDataTableGastos> = ({
+    transacoes,
+    titulo,
+    walletUuid,
+    monthUuid,
+    cartoes = [],
+    onTransactionsChanged,
+}) => {
     const dispatch = useAppDispatch();
+
+    const cardNameByUuid = useMemo(() => {
+        const map: Record<string, string> = {};
+        cartoes.forEach(card => { map[card.uuid] = card.name; });
+        return map;
+    }, [cartoes]);
 
     const [transacaoDialog, setTransacaoDialog] = useState(false);
     const [selectedTransacao, setSelectedTransacao] = useState<ITransacaoGastos | null>(null);
     const [selectedTransacoes, setSelectedTransacoes] = useState<ITransacaoGastos[]>([]);
     const [pendingDelete, setPendingDelete] = useState<ITransacaoGastos[] | null>(null);
     const [filtro, setFiltro] = useState('');
+    const [deleting, setDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState<string | null>(null);
 
     const filteredTransacoes = useMemo(() => {
         const term = filtro.trim().toLowerCase();
@@ -59,7 +82,7 @@ const DataTableGastos: React.FC<IPropsDataTableGastos> = ({ transacoes, titulo }
     }, [transacoes, filtro]);
 
     const totalValor = useMemo(
-        () => filteredTransacoes.reduce((total, item) => total + (item?.valor ?? 0), 0),
+        () => filteredTransacoes.filter(item => !item.invoicePayment).reduce((total, item) => total + (item?.valor ?? 0), 0),
         [filteredTransacoes]
     );
 
@@ -69,6 +92,7 @@ const DataTableGastos: React.FC<IPropsDataTableGastos> = ({ transacoes, titulo }
     };
 
     const openEdit = (item: ITransacaoGastos) => {
+        if (item.invoicePayment || item.creditCardInvoiceStatus === "PAID") return;
         setSelectedTransacao(item);
         setTransacaoDialog(true);
     };
@@ -82,18 +106,40 @@ const DataTableGastos: React.FC<IPropsDataTableGastos> = ({ transacoes, titulo }
         setPendingDelete([item]);
     };
 
-    const confirmarExclusao = () => {
-        if (!pendingDelete || pendingDelete.length === 0) return;
-        const ids = pendingDelete.map(item => item.id);
-        dispatch(removerGastos(ids));
-        setSelectedTransacoes(prev => prev.filter(item => !ids.includes(item.id)));
-        setPendingDelete(null);
+    const confirmarExclusao = async () => {
+        if (deleting || !pendingDelete?.length) return;
+        setDeleteError(null);
+        if (pendingDelete.some(item => !item.uuid)) {
+            setDeleteError('Não foi possível identificar os lançamentos. Recarregue a página.');
+            return;
+        }
+        setDeleting(true);
+        try {
+            // Keep confirmed removals in sync even if another item in the selection fails.
+            const results = await Promise.allSettled(pendingDelete.map(async item => {
+                await api.delete(`/api/transaction/${item.uuid}`);
+                return item;
+            }));
+            const removed = results.flatMap(result => result.status === 'fulfilled' ? [result.value.id] : []);
+            dispatch(removerGastos(removed));
+            setSelectedTransacoes(prev => prev.filter(item => !removed.includes(item.id)));
+            const failure = results.find(result => result.status === 'rejected') as PromiseRejectedResult | undefined;
+            if (failure) {
+                setPendingDelete(prev => prev?.filter(item => !removed.includes(item.id)) || null);
+                setDeleteError(apiErrorMessage(failure.reason, 'Não foi possível excluir todos os lançamentos.'));
+            } else {
+                setPendingDelete(null);
+            }
+            if (removed.length) onTransactionsChanged?.();
+        } finally {
+            setDeleting(false);
+        }
     };
 
     const footerGroupGastos = (
         <ColumnGroup>
             <Row>
-                <Column footer="Total" colSpan={7} footerStyle={{ textAlign: 'left' }} />
+                <Column footer="Total de consumo" colSpan={7} footerStyle={{ textAlign: 'left' }} />
                 <Column
                     footer={formatCurrency(totalValor)}
                     footerStyle={{ textAlign: 'right' }}
@@ -105,18 +151,28 @@ const DataTableGastos: React.FC<IPropsDataTableGastos> = ({ transacoes, titulo }
 
     const statusTemplate = (item: ITransacaoGastos) => (
         item.status === "Pago"
-            ? <Tag value="Pago" severity="success" rounded />
+            ? <Tag value={item.creditCardUuid ? "Paga com crédito" : "Pago"} severity="success" rounded />
             : <Tag value="Não Pago" severity="danger" rounded />
     );
 
-    const actionsTemplate = (item: ITransacaoGastos) => (
+    const actionsTemplate = (item: ITransacaoGastos) => item.invoicePayment && item.creditCardInvoiceUuid
+        ? <InvoicePaymentButton invoiceUuid={item.creditCardInvoiceUuid} paid={item.status === 'Pago'} onChanged={onTransactionsChanged} />
+        : (
         <div className="resumo-row-actions">
+            <CloneTransactionsButton
+                items={[{ uuid: item.uuid, description: item.descricao }]}
+                disabled={item.invoicePayment}
+                sourceWalletUuid={walletUuid}
+                ariaLabel={`Clonar gasto ${item.descricao}`}
+                className="resumo-row-btn"
+            />
             <Button
                 icon="pi pi-pencil"
                 text
                 rounded
                 className="resumo-row-btn"
                 aria-label={`Editar gasto ${item.descricao}`}
+                disabled={item.creditCardInvoiceStatus === "PAID"}
                 onClick={() => openEdit(item)}
             />
             <Button
@@ -126,6 +182,7 @@ const DataTableGastos: React.FC<IPropsDataTableGastos> = ({ transacoes, titulo }
                 severity="danger"
                 className="resumo-row-btn"
                 aria-label={`Excluir gasto ${item.descricao}`}
+                disabled={item.creditCardInvoiceStatus === "PAID"}
                 onClick={() => solicitarExclusaoSingle(item)}
             />
         </div>
@@ -178,6 +235,15 @@ const DataTableGastos: React.FC<IPropsDataTableGastos> = ({ transacoes, titulo }
                         />
                     </span>
                     {selectedTransacoes.length > 0 && (
+                        <CloneTransactionsButton
+                            items={selectedTransacoes.map(item => ({ uuid: item.uuid, description: item.descricao }))}
+                            sourceWalletUuid={walletUuid}
+                            label={`Clonar (${selectedTransacoes.length})`}
+                            ariaLabel="Clonar gastos selecionados"
+                            className="resumo-action-btn"
+                        />
+                    )}
+                    {selectedTransacoes.length > 0 && (
                         <Button
                             label={`Excluir (${selectedTransacoes.length})`}
                             icon="pi pi-trash"
@@ -202,6 +268,7 @@ const DataTableGastos: React.FC<IPropsDataTableGastos> = ({ transacoes, titulo }
                     className="resumo-table"
                     paginator={filteredTransacoes.length > 10}
                     rows={10}
+                    isDataSelectable={event => !event.data.invoicePayment && event.data.creditCardInvoiceStatus !== 'PAID'}
                     selection={selectedTransacoes}
                     onSelectionChange={(e) => setSelectedTransacoes(e.value as ITransacaoGastos[])}
                     selectionMode="checkbox"
@@ -226,7 +293,26 @@ const DataTableGastos: React.FC<IPropsDataTableGastos> = ({ transacoes, titulo }
                         style={{ width: '8.5rem' }}
                         body={(item: ITransacaoGastos) => <span className="resumo-pill">{tipoLabel(item.tipoGasto)}</span>}
                     />
-                    <Column field="descricao" header="Descrição" sortable />
+                    <Column
+                        field="descricao"
+                        header="Descrição"
+                        sortable
+                        body={(item: ITransacaoGastos) => (
+                            <span className="resumo-desc-cell">
+                                <span>{item.descricao}</span>
+                                {item.recurringCategory && (
+                                    <span className="resumo-recurring-tag" title="Transação recorrente">
+                                        <i className="pi pi-sync" aria-hidden="true" /> Recorrente
+                                    </span>
+                                )}
+                                {item.creditCardUuid && cardNameByUuid[item.creditCardUuid] && (
+                                    <span className="cc-card-badge" title="Associado ao cartão de crédito">
+                                        <i className="pi pi-credit-card" aria-hidden="true" /> {cardNameByUuid[item.creditCardUuid]}
+                                    </span>
+                                )}
+                            </span>
+                        )}
+                    />
                     <Column field="banco" header="Banco" sortable style={{ width: '9.5rem' }} />
                     <Column
                         field="status"
@@ -253,7 +339,7 @@ const DataTableGastos: React.FC<IPropsDataTableGastos> = ({ transacoes, titulo }
                         exportable={false}
                         align="right"
                         alignHeader="right"
-                        style={{ width: '6.5rem' }}
+                        style={{ width: '9rem', minWidth: '9rem' }}
                         body={actionsTemplate}
                     />
                 </DataTable>
@@ -263,17 +349,22 @@ const DataTableGastos: React.FC<IPropsDataTableGastos> = ({ transacoes, titulo }
                 dialogState={transacaoDialog}
                 setDialogState={setTransacaoDialog}
                 transacao={selectedTransacao}
+                monthUuid={monthUuid}
+                cartoes={cartoes}
+                onTransactionSaved={onTransactionsChanged}
             />
             <ConfirmDeleteDialog
+                loading={deleting}
                 visible={Boolean(pendingDelete && pendingDelete.length > 0)}
                 title={pendingDelete && pendingDelete.length > 1 ? 'Excluir gastos' : 'Excluir gasto'}
-                message={
-                    pendingDelete && pendingDelete.length === 1
+                message={<>
+                    {pendingDelete && pendingDelete.length === 1
                         ? <>Tem certeza que deseja excluir o gasto <strong>{pendingDelete[0].descricao}</strong>?</>
-                        : <>Tem certeza que deseja excluir os <strong>{pendingDelete?.length}</strong> gastos selecionados?</>
-                }
+                        : <>Tem certeza que deseja excluir os <strong>{pendingDelete?.length}</strong> gastos selecionados?</>}
+                    {deleteError && <span role="alert" className="resumo-error" style={{ display: 'block' }}>{deleteError}</span>}
+                </>}
                 onConfirm={confirmarExclusao}
-                onCancel={() => setPendingDelete(null)}
+                onCancel={() => { setPendingDelete(null); setDeleteError(null); }}
             />
         </section>
     );

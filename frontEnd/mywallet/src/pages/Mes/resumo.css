@@ -73,10 +73,42 @@
     font-size: .875rem;
 }
 
+.resumo-header-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.resumo-recurring-button.p-button {
+    border-radius: .75rem;
+    font-size: .875rem;
+    font-weight: 600;
+}
+
 .resumo-back-button.p-button {
     border-radius: .75rem;
     color: #5b50d8;
     font-size: .875rem;
+    font-weight: 600;
+}
+
+.resumo-desc-cell {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .45rem;
+}
+
+.resumo-recurring-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    padding: .15rem .5rem;
+    border-radius: 999px;
+    background: #eef2ff;
+    color: #4338ca;
+    font-size: .72rem;
     font-weight: 600;
 }
 
@@ -712,4 +744,31 @@
     .resumo-kpi-card:hover {
         transform: none;
     }
+}
+
+.resumo-kpi-note {
+    margin: 0.65rem 0 0;
+    color: #64748b;
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+
+.resumo-expense-breakdown {
+    margin: 0.75rem 0 0;
+    font-size: 0.8rem;
+    color: #64748b;
+}
+
+.resumo-expense-breakdown div {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    margin-top: 0.35rem;
+}
+
+.resumo-expense-breakdown dd {
+    margin: 0;
+    color: #334155;
+    font-weight: 600;
 }

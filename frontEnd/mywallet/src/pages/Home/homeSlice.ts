@@ -1,6 +1,7 @@
 import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
 
 import { Carteira } from "../../domain/Carteira";
+import { MonthBalance } from "../../domain/MonthBalance";
 import { Mes } from "../../domain/Mes";
 import { Transacao } from "../../domain/Transacao";
 import { api } from "../../services/api";
@@ -14,6 +15,17 @@ export interface ITransacao {
     banco?: string;
     status?: string;
     tipoGasto?: string;
+    recurringCategory?: string | null;
+    monthUuid?: string;
+    responsavel?: string;
+    paymentMethod?: string;
+    transactionType?: string;
+    installments?: number;
+    installmentNumber?: number;
+    creditCardUuid?: string | null;
+    creditCardInvoiceUuid?: string | null;
+    creditCardInvoiceStatus?: 'OPEN' | 'CLOSED' | 'PAID' | null;
+    invoicePayment?: boolean;
 }
 
 export interface ITransacaoGastos extends ITransacao {
@@ -23,17 +35,9 @@ export interface ITransacaoGastos extends ITransacao {
     banco: string;
 }
 
-export interface IBalanco {
-    saldoAtual: number;
-    saldoInvestimentoMes: number;
-    saldoMesSeguinte: number;
-    gasto: number;
-    ganhosMes: number;
-}
-
 interface IDadosMes {
     nomeMes: string;
-    balanco: IBalanco;
+    balanco: MonthBalance | null;
     planilhas: {
         gastos: ITransacaoGastos[];
         ganhos: ITransacao[];
@@ -75,61 +79,32 @@ const mapTransactionType = (type?: string): string => {
     return map[type.toUpperCase()] ?? type;
 };
 
-const somaValor = (lista: ITransacao[]) => {
-    return lista.reduce((total: number, transacao) => total + (transacao.valor ?? 0), 0);
-}
-
-const somaValorGastos = (lista: ITransacaoGastos[], filtro: string, pago?: boolean) => {
-    if (pago) {
-        return lista
-            .filter(item => item.tipoGasto === filtro)
-            .filter(item => item.status !== "Pago")
-            .reduce((total: number, transacao) => total + (transacao.valor ?? 0), 0);
-    }
-    if (pago === false) {
-        return lista
-            .filter(item => item.tipoGasto === filtro)
-            .filter(item => item.status === "Pago")
-            .reduce((total: number, transacao) => total + (transacao.valor ?? 0), 0);
-    }
-
-    return lista
-        .filter(item => item.tipoGasto === filtro)
-        .reduce((total: number, transacao) => total + (transacao.valor ?? 0), 0);
-}
-
-const atualizaBalanco = (estadoAtual: IDadosMes,
-    listaGanhos: ITransacao[],
-    listaGastos: ITransacaoGastos[]): IBalanco => {
-
-    let auxBalanco = { ...estadoAtual.balanco }
-
-    let somaGanhos = somaValor(listaGanhos);
-    let somaDebito = somaValorGastos(listaGastos, "Debito");
-    let somaCreditoNaoPagos = somaValorGastos(listaGastos, "Crédito", true);
-    let somaCreditosPagos = somaValorGastos(listaGastos, "Crédito", false);
-    let somaInvestimento = somaValorGastos(listaGastos, "Investimento");
-
-    auxBalanco.saldoAtual = somaGanhos - somaInvestimento - somaDebito - somaCreditosPagos;
-    auxBalanco.saldoInvestimentoMes = somaInvestimento
-    auxBalanco.saldoMesSeguinte = somaGanhos - somaCreditoNaoPagos
-    auxBalanco.gasto = somaDebito + somaCreditoNaoPagos + somaInvestimento
-    auxBalanco.ganhosMes = somaGanhos
-
-
-    return auxBalanco;
-}
+export const transactionToView = (item: Transacao, id: number, monthUuid?: string): ITransacaoGastos => ({
+    id,
+    uuid: item.uuid,
+    data: normalizeDate(item.date),
+    descricao: item.description || '',
+    valor: Number(item.amount) || 0,
+    banco: mapBank(item.bank),
+    status: mapStatus(item.status),
+    responsavel: item.responsiblePerson || '',
+    tipoGasto: item.income ? 'Receita' : mapTransactionType(item.transactionType),
+    recurringCategory: item.recurringCategory ?? null,
+    creditCardUuid: item.creditCardUuid ?? null,
+    creditCardInvoiceUuid: item.creditCardInvoiceUuid ?? null,
+    creditCardInvoiceStatus: item.creditCardInvoiceStatus ?? null,
+    invoicePayment: item.invoicePayment ?? false,
+    installments: item.installments ?? 1,
+    installmentNumber: item.installmentNumber ?? 1,
+    paymentMethod: item.paymentMethod,
+    transactionType: item.transactionType,
+    monthUuid: item.month?.uuid || monthUuid,
+});
 
 const initialState: IDadosMes = {
 
     nomeMes: "Janeiro",
-    balanco: {
-        saldoAtual: 0,
-        saldoInvestimentoMes: 0,
-        saldoMesSeguinte: 0,
-        gasto: 0,
-        ganhosMes: 0,
-    },
+    balanco: null,
     planilhas: {
         gastos: [],
         ganhos: []
@@ -149,7 +124,10 @@ export const homeSlice = createSlice({
     name: "home",
     initialState,
     reducers: {
-        carregarTransacoesMes: (state: IDadosMes, action: PayloadAction<Pick<Mes, 'name' | 'transactions'>>) => {
+        carregarBalanco: (state, action: PayloadAction<MonthBalance | null>) => {
+            state.balanco = action.payload;
+        },
+        carregarTransacoesMes: (state: IDadosMes, action: PayloadAction<Pick<Mes, 'name' | 'transactions'> & { uuid?: string }>) => {
             const transactions: Transacao[] = action.payload.transactions || [];
             const ganhos: ITransacao[] = [];
             const gastos: ITransacaoGastos[] = [];
@@ -157,35 +135,15 @@ export const homeSlice = createSlice({
             transactions.forEach((item, index) => {
                 const id = index + 1;
                 if (item.income) {
-                    ganhos.push({
-                        id,
-                        uuid: item.uuid,
-                        data: normalizeDate(item.date),
-                        descricao: item.description || '',
-                        valor: Number(item.amount) || 0,
-                        banco: mapBank(item.bank),
-                        status: mapStatus(item.status),
-                        tipoGasto: 'Receita',
-                    });
+                    ganhos.push(transactionToView(item, id, action.payload.uuid));
                 } else {
-                    gastos.push({
-                        id,
-                        uuid: item.uuid,
-                        data: normalizeDate(item.date),
-                        descricao: item.description || '',
-                        valor: Number(item.amount) || 0,
-                        banco: mapBank(item.bank),
-                        status: mapStatus(item.status),
-                        responsavel: item.responsiblePerson || '',
-                        tipoGasto: mapTransactionType(item.transactionType),
-                    });
+                    gastos.push(transactionToView(item, id, action.payload.uuid));
                 }
             });
 
             return {
                 ...state,
                 nomeMes: action.payload.name || state.nomeMes,
-                balanco: atualizaBalanco(state, ganhos, gastos),
                 planilhas: {
                     ganhos,
                     gastos,
@@ -208,7 +166,6 @@ export const homeSlice = createSlice({
 
             return {
                 ...state,
-                balanco: atualizaBalanco(state, state.planilhas.ganhos, auxGastos),
                 planilhas: {
                     ...state.planilhas,
                     gastos: auxGastos,
@@ -221,7 +178,6 @@ export const homeSlice = createSlice({
 
             return {
                 ...state,
-                balanco: atualizaBalanco(state, state.planilhas.ganhos, auxGastos),
                 planilhas: {
                     ...state.planilhas,
                     gastos: auxGastos,
@@ -244,7 +200,6 @@ export const homeSlice = createSlice({
 
             return {
                 ...state,
-                balanco: atualizaBalanco(state, auxGanhos, state.planilhas.gastos),
                 planilhas: {
                     ...state.planilhas,
                     ganhos: auxGanhos,
@@ -258,7 +213,6 @@ export const homeSlice = createSlice({
 
             return {
                 ...state,
-                balanco: atualizaBalanco(state, auxGanhos, state.planilhas.gastos),
                 planilhas: {
                     ...state.planilhas,
                     ganhos: auxGanhos,
@@ -274,6 +228,7 @@ export const homeSlice = createSlice({
 })
 
 export const {
+    carregarBalanco,
     carregarTransacoesMes,
     adicionarEditarGastos,
     removerGastos,

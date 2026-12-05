@@ -53,7 +53,7 @@ class WalletPostgresTest extends br.project.mywallet.support.SecurityIntegration
 
     @Test
     void fullFlow_ShouldUseUuidsWithoutExposingInternalIdsAndCascadeDeletion() throws Exception {
-        assertEquals(Set.of(Wallet.class, Month.class, Transaction.class, User.class, br.project.mywallet.domain.model.RefreshToken.class), factory.getMetamodel().getEntities()
+        assertEquals(Set.of(br.project.mywallet.domain.model.WalletYear.class, Wallet.class, Month.class, Transaction.class, User.class, br.project.mywallet.domain.model.RefreshToken.class, br.project.mywallet.domain.model.Goal.class, br.project.mywallet.domain.model.RecurringTransaction.class, br.project.mywallet.domain.model.RecurringOccurrence.class, br.project.mywallet.domain.model.CreditCard.class, br.project.mywallet.domain.model.CreditCardInvoice.class), factory.getMetamodel().getEntities()
                 .stream().map(entity -> entity.getJavaType()).collect(Collectors.toSet()));
         UUID suppliedUuid = UUID.randomUUID();
         var wallet = mapper.readTree(mvc.perform(post("/api/wallet").contentType("application/json")
@@ -66,14 +66,21 @@ class WalletPostgresTest extends br.project.mywallet.support.SecurityIntegration
         assertNoInternalIds(wallet);
 
         var month = mapper.readTree(mvc.perform(post("/api/month").contentType("application/json")
-                .content(mapper.writeValueAsString(Map.of("uuid", suppliedUuid, "name", "JANUARY", "year", 2027,
+                .content(mapper.writeValueAsString(Map.of("uuid", suppliedUuid, "name", "JANUARY", "year", 2028,
                         "wallet", Map.of("uuid", walletUuid)))))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         UUID monthUuid = UUID.fromString(month.get("uuid").asText());
         assertNotEquals(suppliedUuid, monthUuid);
         assertNoInternalIds(month);
+        var yearGraph = mapper.readTree(mvc.perform(get("/api/wallet/{uuid}", walletUuid))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        for (var candidate : yearGraph.get("months")) {
+            if (candidate.get("year").asInt() == 2028 && candidate.get("name").asText().equals("FEBRUARY")) {
+                mvc.perform(delete("/api/month/{uuid}", candidate.get("uuid").asText())).andExpect(status().isNoContent());
+            }
+        }
         mvc.perform(put("/api/month/{uuid}", monthUuid).contentType("application/json")
-                .content(mapper.writeValueAsString(Map.of("uuid", suppliedUuid, "name", "FEBRUARY", "year", 2027,
+                .content(mapper.writeValueAsString(Map.of("uuid", suppliedUuid, "name", "FEBRUARY", "year", 2028,
                         "wallet", Map.of("uuid", walletUuid)))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.uuid").value(monthUuid.toString()));
         mvc.perform(get("/api/month/{uuid}", monthUuid)).andExpect(status().isOk())

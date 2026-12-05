@@ -4,31 +4,22 @@ import { DataTable } from "primereact/datatable";
 import { Dropdown } from "primereact/dropdown";
 import { ColumnGroup } from "primereact/columngroup";
 import { Row } from "primereact/row";
-import { Tag } from "primereact/tag";
 import { IDropdown } from "../../components/TransacaoGastosDialog";
+import CloneTransactionsButton from "../../components/CloneTransactionsButton";
+import StatusToggleTag from "../../components/StatusToggleTag";
 import { useAppDispatch } from "../../redux/hooks";
-import { adicionarEditarGastos } from "../Home/homeSlice";
+import { adicionarEditarGastos, transactionToView, ITransacaoGastos } from "../Home/homeSlice";
+import { api, apiErrorMessage } from "../../services/api";
+import { transactionPayload } from "../../services/transactions";
+import { Transacao } from "../../domain/Transacao";
+
+export type { ITransacao, ITransacaoGastos } from "../Home/homeSlice";
 
 interface IPropsRateio {
     gastos: ITransacaoGastos[];
-}
-
-export interface ITransacao {
-    id: number;
-    uuid?: string;
-    data: string;
-    descricao: string;
-    valor: number;
-    tipoGasto?: string;
-    banco?: string;
-    status?: string;
-}
-
-export interface ITransacaoGastos extends ITransacao {
-    responsavel: string;
-    tipoGasto: string;
-    banco: string;
-    status: string;
+    walletUuid?: string;
+    monthUuid?: string;
+    onTransactionsChanged?: () => void;
 }
 
 const formatCurrency = (value: number) => {
@@ -52,9 +43,11 @@ const tipoLabel = (tipo?: string) => {
     return tipo || '—';
 };
 
-const Rateio: React.FC<IPropsRateio> = ({ gastos }) => {
+const Rateio: React.FC<IPropsRateio> = ({ gastos, walletUuid, monthUuid, onTransactionsChanged }) => {
     const dispatch = useAppDispatch();
     const [responsavelSelecionado, setResponsavelSelecionado] = useState<string>('TODOS');
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
     const responsaveisOptions = useMemo<IDropdown[]>(() => {
         const unique = Array.from(
@@ -95,30 +88,41 @@ const Rateio: React.FC<IPropsRateio> = ({ gastos }) => {
         [selectTransacoes]
     );
 
-    const toggleStatus = (item: ITransacaoGastos) => {
+    const toggleStatus = async (item: ITransacaoGastos) => {
+        if (saving || item.creditCardUuid) return;
+        setError(null);
+        if (!item.uuid) {
+            setError('Este gasto não possui identificação no servidor. Recarregue a página e tente novamente.');
+            return;
+        }
         const nextStatus = item.status === 'Pago' ? 'Nao_Pago' : 'Pago';
-        dispatch(adicionarEditarGastos({ ...item, status: nextStatus }));
+        let payload;
+        try {
+            payload = transactionPayload({ ...item, status: nextStatus }, false, monthUuid);
+        } catch (err) {
+            setError((err as Error).message);
+            return;
+        }
+        setSaving(true);
+        try {
+            const { data: saved } = await api.put<Transacao>(`/api/transaction/${item.uuid}`, payload);
+            dispatch(adicionarEditarGastos(transactionToView(saved, item.id, payload.month.uuid)));
+            onTransactionsChanged?.();
+        } catch (err) {
+            setError(apiErrorMessage(err, 'Não foi possível atualizar o status do gasto.'));
+        } finally {
+            setSaving(false);
+        }
     };
 
-    const statusTemplate = (item: ITransacaoGastos) => {
-        const isPaid = item.status === "Pago";
-        return (
-            <button
-                type="button"
-                className="resumo-status-toggle"
-                onClick={() => toggleStatus(item)}
-                aria-label={`Alterar status de ${item.descricao} para ${isPaid ? 'Não Pago' : 'Pago'}`}
-                title="Clique para alternar o status"
-            >
-                <Tag
-                    value={isPaid ? "Pago" : "Não Pago"}
-                    severity={isPaid ? "success" : "danger"}
-                    icon={isPaid ? "pi pi-check" : "pi pi-clock"}
-                    rounded
-                />
-            </button>
-        );
-    };
+    const statusTemplate = (item: ITransacaoGastos) => (
+        <StatusToggleTag
+            isPaid={item.status === "Pago"}
+            itemDescription={item.descricao}
+            disabled={saving || Boolean(item.creditCardUuid)}
+            onToggle={() => toggleStatus(item)}
+        />
+    );
 
     const footerGroupRateio = (
         <ColumnGroup>
@@ -128,6 +132,7 @@ const Rateio: React.FC<IPropsRateio> = ({ gastos }) => {
                     footer={formatCurrency(faltaPagar)}
                     footerStyle={{ textAlign: 'right' }}
                 />
+                <Column footer="" />
             </Row>
         </ColumnGroup>
     );
@@ -146,6 +151,7 @@ const Rateio: React.FC<IPropsRateio> = ({ gastos }) => {
 
     return (
         <div className="resumo-section">
+            {error && <p role="alert" className="resumo-error">{error}</p>}
             <div className="rateio-filter-bar">
                 <div className="rateio-filter-field">
                     <label htmlFor="rateio-responsavel" className="rateio-filter-label">
@@ -273,6 +279,21 @@ const Rateio: React.FC<IPropsRateio> = ({ gastos }) => {
                                 <span className="resumo-currency resumo-currency--negative">
                                     {formatCurrency(item.valor)}
                                 </span>
+                            )}
+                        />
+                        <Column
+                            header="Ações"
+                            exportable={false}
+                            align="right"
+                            alignHeader="right"
+                            style={{ width: '5rem' }}
+                            body={(item: ITransacaoGastos) => (
+                                <CloneTransactionsButton
+                                    items={[{ uuid: item.uuid, description: item.descricao }]}
+                                    sourceWalletUuid={walletUuid}
+                                    ariaLabel={`Clonar gasto ${item.descricao}`}
+                                    className="resumo-row-btn"
+                                />
                             )}
                         />
                     </DataTable>

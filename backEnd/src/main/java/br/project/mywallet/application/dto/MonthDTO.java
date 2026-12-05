@@ -14,6 +14,12 @@ public class MonthDTO {
 
     private Integer year;
 
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    private UUID walletYearUuid;
+
+    public UUID getWalletYearUuid() { return walletYearUuid; }
+    public void setWalletYearUuid(UUID walletYearUuid) { this.walletYearUuid = walletYearUuid; }
+
     private WalletDTO wallet;
 
     private List<TransactionDTO> transactions;

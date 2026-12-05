@@ -28,11 +28,30 @@ class MonthUseCaseTest {
     @Mock private MonthQuery query;
     @Mock private WalletQuery parentQuery;
     @Autowired private MonthMapper mapper;
+    @Mock private br.project.mywallet.application.wallet.usecase.WalletWriteLock locks;
+    @Mock private br.project.mywallet.infrastructure.persistence.IRecurringOccurrenceRepository occurrences;
+    @Mock private br.project.mywallet.application.recurringtransaction.usecase.RecurringTransactionSynchronizer synchronizer;
+    @Mock private br.project.mywallet.application.walletyear.usecase.WalletYearProvisioner years;
     private MonthUseCase useCase;
 
     @BeforeEach
     void setUp() {
-        useCase = new MonthUseCase(repository, mapper, query, parentQuery);
+        lenient().when(years.attach(any())).thenAnswer(call -> {
+            Month month = call.getArgument(0);
+            var year = new br.project.mywallet.domain.model.WalletYear(month.getWallet(), month.getYear());
+            year.addMonth(month);
+            return year;
+        });
+        lenient().when(years.move(any(), anyString(), anyInt(), any())).thenAnswer(call -> {
+            Month month = call.getArgument(0);
+            month.setName(call.getArgument(1));
+            month.setYear(call.getArgument(2));
+            month.setWallet(call.getArgument(3));
+            var year = new br.project.mywallet.domain.model.WalletYear(month.getWallet(), month.getYear());
+            year.addMonth(month);
+            return year;
+        });
+        useCase = new MonthUseCase(repository, mapper, query, parentQuery, locks, synchronizer, occurrences, org.mockito.Mockito.mock(br.project.mywallet.application.creditcard.usecase.CreditCardInvoiceLifecycle.class), years);
     }
 
     @Test
@@ -66,12 +85,12 @@ class MonthUseCaseTest {
         var originalUuid = entity.getUuid();
         var dto = mapper.toDTO(entity);
         dto.setUuid(UUID.randomUUID());
-        dto.setName("Updated");
+        dto.setName("JANUARY");
         when(query.getByUuid(entity.getUuid())).thenReturn(entity);
         when(parentQuery.getByUuid(dto.getWallet().getUuid())).thenReturn(entity.getWallet());
         when(repository.save(entity)).thenReturn(entity);
         useCase.update(entity.getUuid(), dto);
-        assertEquals("Updated", entity.getName());
+        assertEquals("JANUARY", entity.getName());
         assertEquals(originalUuid, entity.getUuid());
         verify(repository).save(entity);
     }

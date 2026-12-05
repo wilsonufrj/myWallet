@@ -2,6 +2,8 @@ package br.project.mywallet.presentation.controller;
 
 import java.util.UUID;
 import br.project.mywallet.application.dto.TransactionDTO;
+import br.project.mywallet.application.dto.CloneTransactionsRequest;
+import br.project.mywallet.application.transactions.usecase.CloneTransactionsUseCase;
 import br.project.mywallet.application.transactions.query.TransactionQuery;
 import br.project.mywallet.application.transactions.usecase.TransactionUseCase;
 import java.util.List;
@@ -13,15 +15,22 @@ import org.springframework.web.bind.annotation.*;
 public class TransactionController {
     private final TransactionQuery query;
     private final TransactionUseCase useCase;
+    private final CloneTransactionsUseCase cloneUseCase;
 
-    public TransactionController(TransactionQuery query, TransactionUseCase useCase) {
+    public TransactionController(TransactionQuery query, TransactionUseCase useCase, CloneTransactionsUseCase cloneUseCase) {
         this.query = query;
         this.useCase = useCase;
+        this.cloneUseCase = cloneUseCase;
     }
 
     @PostMapping
     public ResponseEntity<TransactionDTO> create(@RequestBody TransactionDTO dto) {
         return ResponseEntity.ok(useCase.create(dto));
+    }
+
+    @PostMapping("/clone")
+    public ResponseEntity<List<TransactionDTO>> cloneTransactions(@RequestBody CloneTransactionsRequest request) {
+        return ResponseEntity.ok(cloneUseCase.cloneTransactions(request));
     }
 
     @PutMapping("/{uuid}")

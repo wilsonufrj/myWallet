@@ -4,6 +4,8 @@ import homeSlice from '../pages/Home/homeSlice'
 import authReducer from '../pages/Login/authSlice'
 import carteiraReducer from '../pages/Carteira/carteiraSlice'
 import metasReducer from '../pages/Metas/metasSlice'
+import recorrentesReducer from '../pages/Recorrentes/recorrentesSlice'
+import cartoesReducer from '../pages/Cartoes/cartoesSlice'
 import { logout, sessionExpired } from '../pages/Login/authSlice'
 import { setSessionExpiredHandler } from '../services/api'
 
@@ -12,6 +14,8 @@ const reducers = combineReducers({
   auth: authReducer,
   carteira: carteiraReducer,
   metas: metasReducer,
+  recorrentes: recorrentesReducer,
+  cartoes: cartoesReducer,
 });
 
 const reducer = (state: ReturnType<typeof reducers> | undefined, action: AnyAction) => {

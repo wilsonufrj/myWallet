@@ -1,0 +1,20 @@
+.cadastro-container {
+    min-height: 100vh;
+    padding: 1.5rem 1rem;
+}
+
+.cadastro-card {
+    width: 100%;
+    max-width: 28rem;
+}
+
+.cadastro-card .p-password,
+.cadastro-card .p-password-input {
+    width: 100%;
+}
+
+.cadastro-hint {
+    display: block;
+    margin-top: 0.25rem;
+    color: #6b7280;
+}

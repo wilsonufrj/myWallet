@@ -20,7 +20,7 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
-    @ExceptionHandler({IllegalArgumentException.class, HttpMessageNotReadableException.class})
+    @ExceptionHandler({IllegalArgumentException.class, java.time.DateTimeException.class, HttpMessageNotReadableException.class})
     public ResponseEntity<ProblemDetail> handleInvalidInput(Exception ex) {
         String detail = ex instanceof HttpMessageNotReadableException
                 ? "Invalid JSON. Check field types and enum values." : ex.getMessage();
@@ -30,6 +30,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ProblemDetail> handleInvalidIdentifier(MethodArgumentTypeMismatchException ex) {
         return problem(HttpStatus.BAD_REQUEST, "Invalid UUID");
+    }
+
+    @ExceptionHandler(org.springframework.web.bind.MissingServletRequestParameterException.class)
+    public ResponseEntity<ProblemDetail> handleMissingParameter(org.springframework.web.bind.MissingServletRequestParameterException ex) {
+        return problem(HttpStatus.BAD_REQUEST, "Required parameter is missing: " + ex.getParameterName());
     }
 
     @ExceptionHandler(br.project.mywallet.presentation.exception.ConflictException.class)
@@ -54,6 +59,10 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ProblemDetail> handleIntegrity(RuntimeException ex) {
         Throwable cause = ex;
         while (cause != null) {
+            if (cause instanceof org.hibernate.exception.ConstraintViolationException violation
+                    && "uk_month_wallet_period".equals(violation.getConstraintName())) {
+                return problem(HttpStatus.CONFLICT, "A month already exists for this wallet and period");
+            }
             if (cause instanceof org.hibernate.exception.ConstraintViolationException violation
                     && violation.getConstraintName() != null && java.util.Set.of("uk_users_email", "uk_users_username").contains(violation.getConstraintName())) {
                 return problem(HttpStatus.CONFLICT, "Username or email is already registered");

@@ -14,6 +14,14 @@ export interface CurrentUser {
     birthDate: string | null;
 }
 
+export interface RegisterUserRequest {
+    username: string;
+    name: string;
+    email: string;
+    password: string;
+    birthDate: string | null;
+}
+
 const config = {
     baseURL: (process.env.REACT_APP_API_URL || 'http://localhost:8082').replace(/\/$/, ''),
     withCredentials: true,
@@ -108,6 +116,11 @@ api.interceptors.response.use(response => {
     }
 });
 
+export async function register(payload: RegisterUserRequest): Promise<CurrentUser> {
+    const { data } = await authPost<CurrentUser>('register', payload);
+    return data;
+}
+
 export async function login(username: string, password: string): Promise<CurrentUser> {
     clearSession();
     try {
@@ -142,6 +155,9 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
             ? 'Usuário ou senha inválidos.' : 'Sessão expirada. Entre novamente.';
     }
     if (error.response.status === 403) return 'Não foi possível validar a requisição. Tente novamente.';
+    if (error.response.status === 409 && error.config?.url === '/api/auth/register') {
+        return 'Usuário ou e-mail já cadastrado.';
+    }
     const problem = error.response.data as { detail?: string } | undefined;
     return typeof problem?.detail === 'string' ? problem.detail : fallback;
 }

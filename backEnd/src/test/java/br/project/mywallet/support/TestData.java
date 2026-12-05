@@ -27,8 +27,22 @@ public final class TestData {
     }
 
     public static Transaction transaction() {
-        return new Transaction(3L, LocalDate.of(2026, 12, 3), "Grocery store", 120F, 1, false,
+        return new Transaction(3L, LocalDate.of(2026, 12, 3), "Grocery store", new java.math.BigDecimal("120.00"), 1, false,
                 Bank.NUBANK, PaymentMethod.PIX, Status.UNPAID, "Wilson", month(), TransactionType.DEBIT);
+    }
+
+    public static br.project.mywallet.domain.model.RecurringTransaction recurring() {
+        var rule = new br.project.mywallet.domain.model.RecurringTransaction();
+        rule.setWallet(wallet());
+        rule.setDescription("Streaming");
+        rule.setAmount(new java.math.BigDecimal("40.00"));
+        rule.setCategory(br.project.mywallet.domain.enums.RecurringCategory.NON_NEGOTIABLE_LUXURY);
+        rule.setDayOfMonth(31);
+        rule.setBank(Bank.NUBANK);
+        rule.setPaymentMethod(PaymentMethod.CARD);
+        rule.setTransactionType(TransactionType.CREDIT);
+        rule.setResponsiblePerson("Ana");
+        return rule;
     }
 
     public static Goal goal() {

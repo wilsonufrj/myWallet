@@ -1,7 +1,8 @@
 .month-home { max-width: 90rem; margin: 0 auto; }
-.month-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.75rem; }
+.month-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.75rem; }
+.month-toolbar-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
 .month-total { color: var(--text-color-secondary, #64748b); font-size: .9rem; }
-.month-create-button.p-button { border-radius: .75rem; padding: .8rem 1.1rem; font-size: .9rem; }
+.month-create-button.p-button, .month-recurring-button.p-button { border-radius: .75rem; padding: .8rem 1.1rem; font-size: .9rem; }
 .month-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 1.5rem; }
 .month-card { overflow: hidden; border: 1px solid #e2e5f0; border-radius: 1.25rem; background: #fff; box-shadow: 0 3px 12px rgba(30, 41, 59, .035); transition: border-color .2s, box-shadow .2s, transform .2s; }
 .month-card:hover { border-color: #c7c9f5; box-shadow: 0 12px 28px rgba(59, 53, 123, .08); transform: translateY(-2px); }

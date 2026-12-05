@@ -1,5 +1,8 @@
 package br.project.mywallet.application.dto;
 
+import java.math.BigDecimal;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import java.util.UUID;
 import java.time.LocalDate;
 import br.project.mywallet.domain.enums.*;
@@ -15,9 +18,15 @@ public class TransactionDTO {
 
     private String description;
 
-    private Float amount;
+    private BigDecimal amount;
 
     private Integer installments;
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Integer installmentNumber;
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private UUID installmentGroupUuid;
 
     private Bank bank;
 
@@ -33,9 +42,38 @@ public class TransactionDTO {
 
     private Boolean income;
 
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private UUID creditCardInvoiceUuid;
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private InvoiceStatus creditCardInvoiceStatus;
+    public InvoiceStatus getCreditCardInvoiceStatus() { return creditCardInvoiceStatus; }
+    public void setCreditCardInvoiceStatus(InvoiceStatus status) { creditCardInvoiceStatus = status; }
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private boolean invoicePayment;
+    public UUID getCreditCardInvoiceUuid() { return creditCardInvoiceUuid; }
+    public void setCreditCardInvoiceUuid(UUID uuid) { creditCardInvoiceUuid = uuid; }
+    public boolean isInvoicePayment() { return invoicePayment; }
+    public void setInvoicePayment(boolean value) { invoicePayment = value; }
+
+    private UUID creditCardUuid;
+
+    public UUID getCreditCardUuid() { return creditCardUuid; }
+    public void setCreditCardUuid(UUID creditCardUuid) { this.creditCardUuid = creditCardUuid; }
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private UUID recurringTransactionUuid;
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private RecurringCategory recurringCategory;
+
+    public UUID getRecurringTransactionUuid() { return recurringTransactionUuid; }
+    public void setRecurringTransactionUuid(UUID recurringTransactionUuid) { this.recurringTransactionUuid = recurringTransactionUuid; }
+    public RecurringCategory getRecurringCategory() { return recurringCategory; }
+    public void setRecurringCategory(RecurringCategory recurringCategory) { this.recurringCategory = recurringCategory; }
+
     public TransactionDTO(){}
 
-    public TransactionDTO(UUID uuid, LocalDate date, String description, Float amount, Integer installments, Bank bank, PaymentMethod paymentMethod, Status status, String responsiblePerson, MonthDTO month, TransactionType transactionType, Boolean income) {
+    public TransactionDTO(UUID uuid, LocalDate date, String description, BigDecimal amount, Integer installments, Bank bank, PaymentMethod paymentMethod, Status status, String responsiblePerson, MonthDTO month, TransactionType transactionType, Boolean income) {
         this.uuid = uuid;
         this.date = date;
         this.description = description;
@@ -74,11 +112,11 @@ public class TransactionDTO {
         this.description = description;
     }
 
-    public Float getAmount() {
+    public BigDecimal getAmount() {
         return amount;
     }
 
-    public void setAmount(Float amount) {
+    public void setAmount(BigDecimal amount) {
         this.amount = amount;
     }
 
@@ -88,6 +126,22 @@ public class TransactionDTO {
 
     public void setInstallments(Integer installments) {
         this.installments = installments;
+    }
+
+    public Integer getInstallmentNumber() {
+        return installmentNumber;
+    }
+
+    public void setInstallmentNumber(Integer installmentNumber) {
+        this.installmentNumber = installmentNumber;
+    }
+
+    public UUID getInstallmentGroupUuid() {
+        return installmentGroupUuid;
+    }
+
+    public void setInstallmentGroupUuid(UUID installmentGroupUuid) {
+        this.installmentGroupUuid = installmentGroupUuid;
     }
 
     public Bank getBank() {

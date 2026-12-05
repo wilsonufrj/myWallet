@@ -1,0 +1,700 @@
+.recurring-page {
+    max-width: 90rem;
+    margin: 0 auto;
+}
+
+.recurring-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.recurring-title-group h1 {
+    margin: 0 0 .35rem;
+    color: #252943;
+    font-size: 1.6rem;
+    font-weight: 700;
+    letter-spacing: -.025em;
+}
+
+.recurring-subtitle {
+    margin: 0;
+    color: var(--text-color-secondary, #64748b);
+    font-size: .92rem;
+    max-width: 44rem;
+    line-height: 1.5;
+}
+
+.recurring-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem;
+}
+
+.recurring-wallet-select {
+    min-height: 2.75rem;
+    padding: 0 .9rem;
+    border: 1px solid #e2e5f0;
+    border-radius: .75rem;
+    background: #fff;
+    color: #252943;
+    font: inherit;
+    font-size: .9rem;
+    font-weight: 600;
+}
+
+.recurring-create-button.p-button,
+.recurring-secondary-button.p-button {
+    border-radius: .75rem;
+    padding: .75rem 1.1rem;
+    font-size: .9rem;
+}
+
+.recurring-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.recurring-summary-card {
+    padding: 1.15rem 1.25rem;
+    border: 1px solid #e2e5f0;
+    border-radius: 1rem;
+    background: #fff;
+    box-shadow: 0 3px 10px rgba(30, 41, 59, .03);
+}
+
+.recurring-summary-label {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: .5rem;
+    color: #64748b;
+    font-size: .82rem;
+    font-weight: 600;
+}
+
+.recurring-icon--income {
+    color: #15803d;
+}
+
+.recurring-icon--fixed {
+    color: #5b50d8;
+}
+
+.recurring-icon--luxury {
+    color: #9333ea;
+}
+
+.recurring-summary-value {
+    color: #252943;
+    font-size: 1.35rem;
+    font-weight: 700;
+    letter-spacing: -.02em;
+}
+
+.recurring-value--income {
+    color: #15803d;
+}
+
+.recurring-value--expense {
+    color: #b42318;
+}
+
+.recurring-summary-hint {
+    margin: .35rem 0 0;
+    color: #72768c;
+    font-size: .8rem;
+}
+
+.recurring-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.recurring-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.recurring-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    min-height: 2.4rem;
+    padding: .45rem .95rem;
+    border: 1px solid #e2e5f0;
+    border-radius: 999px;
+    background: #fff;
+    color: #475569;
+    cursor: pointer;
+    font: inherit;
+    font-size: .86rem;
+    font-weight: 600;
+    transition: background-color .15s, border-color .15s, color .15s;
+}
+
+.recurring-tab:hover {
+    border-color: #c7c9f5;
+    background: #f5f3ff;
+    color: #4338ca;
+}
+
+.recurring-tab--active {
+    border-color: #5b50d8;
+    background: #5b50d8;
+    color: #fff;
+}
+
+.recurring-tab--active:hover {
+    background: #4f46e5;
+    color: #fff;
+}
+
+.recurring-tab-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.35rem;
+    height: 1.35rem;
+    padding: 0 .35rem;
+    border-radius: 999px;
+    background: rgba(91, 80, 216, .12);
+    color: inherit;
+    font-size: .75rem;
+}
+
+.recurring-tab--active .recurring-tab-count {
+    background: rgba(255, 255, 255, .22);
+}
+
+.recurring-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: min(100%, 19rem);
+    flex: 0 1 22rem;
+}
+
+.recurring-search > .pi-search {
+    position: absolute;
+    left: .85rem;
+    color: #94a3b8;
+    font-size: .88rem;
+    pointer-events: none;
+}
+
+.recurring-search-input.p-inputtext {
+    width: 100%;
+    padding: .62rem 2.2rem .62rem 2.3rem;
+    border-radius: .75rem;
+    border-color: #e2e5f0;
+    font-size: .88rem;
+}
+
+.recurring-search-clear {
+    position: absolute;
+    right: .5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #64748b;
+    cursor: pointer;
+}
+
+.recurring-search-clear:hover {
+    background: #f1f5f9;
+    color: #1e293b;
+}
+
+.recurring-status {
+    color: var(--text-color-secondary, #64748b);
+    font-size: .9rem;
+}
+
+.recurring-error {
+    color: #b42318;
+    font-size: .9rem;
+    line-height: 1.5;
+}
+
+.recurring-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20.5rem), 1fr));
+    gap: 1.25rem;
+}
+
+.recurring-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid #e2e5f0;
+    border-radius: 1.2rem;
+    background: #fff;
+    box-shadow: 0 3px 12px rgba(30, 41, 59, .035);
+    transition: border-color .2s, box-shadow .2s, transform .2s;
+}
+
+.recurring-card:hover {
+    border-color: #c7c9f5;
+    box-shadow: 0 12px 26px rgba(59, 53, 123, .08);
+    transform: translateY(-2px);
+}
+
+.recurring-card-body {
+    flex: 1;
+    padding: 1.35rem;
+    background: linear-gradient(140deg, #f7f6ff 0%, #ffffff 55%);
+}
+
+.recurring-card--recurring_income .recurring-card-body {
+    background: linear-gradient(140deg, #effdf5 0%, #ffffff 55%);
+}
+
+.recurring-card--non_negotiable_luxury .recurring-card-body {
+    background: linear-gradient(140deg, #faf5ff 0%, #ffffff 55%);
+}
+
+.recurring-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-bottom: 1rem;
+}
+
+.recurring-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .3rem .65rem;
+    border-radius: 999px;
+    font-size: .76rem;
+    font-weight: 700;
+}
+
+.recurring-badge--fixed_expense {
+    background: #eef2ff;
+    color: #4338ca;
+}
+
+.recurring-badge--non_negotiable_luxury {
+    background: #f3e8ff;
+    color: #7e22ce;
+}
+
+.recurring-badge--recurring_income {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.recurring-day-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .3rem .65rem;
+    border: 1px solid #e2e5f0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .85);
+    color: #475569;
+    font-size: .76rem;
+    font-weight: 600;
+}
+
+.recurring-card-title {
+    margin: 0 0 .5rem;
+    color: #252943;
+    font-size: 1.15rem;
+    font-weight: 700;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.recurring-card-amount {
+    margin-bottom: 1rem;
+    font-size: 1.45rem;
+    font-weight: 700;
+    letter-spacing: -.02em;
+}
+
+.recurring-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .45rem;
+}
+
+.recurring-meta-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .28rem .6rem;
+    border-radius: .5rem;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: .78rem;
+    font-weight: 500;
+}
+
+.recurring-meta-chip .pi {
+    font-size: .75rem;
+    color: #64748b;
+}
+
+.recurring-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    padding: .65rem 1rem .65rem 1.35rem;
+    border-top: 1px solid #efeff7;
+    background: #fff;
+}
+
+.recurring-view-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    min-height: 2.4rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #5b50d8;
+    cursor: pointer;
+    font: inherit;
+    font-size: .88rem;
+    font-weight: 600;
+}
+
+.recurring-view-btn:hover {
+    color: #4338ca;
+    text-decoration: underline;
+}
+
+.recurring-card-actions {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+}
+
+.recurring-icon-btn.p-button {
+    width: 2.4rem;
+    height: 2.4rem;
+    color: #64748b;
+}
+
+.recurring-icon-btn.p-button:hover {
+    color: #4338ca;
+    background: #eef2ff;
+}
+
+.recurring-delete-btn.p-button {
+    width: 2.4rem;
+    height: 2.4rem;
+    color: #9396a8;
+}
+
+.recurring-delete-btn.p-button:hover {
+    color: #dc2626;
+    background: #fef2f2;
+}
+
+.recurring-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 4rem 1.5rem;
+    text-align: center;
+    border: 1px dashed #d8d9eb;
+    border-radius: 1.25rem;
+    background: rgba(255, 255, 255, .75);
+}
+
+.recurring-empty--compact {
+    padding: 3rem 1.5rem;
+}
+
+.recurring-empty-icon {
+    display: grid;
+    place-items: center;
+    width: 4rem;
+    height: 4rem;
+    border-radius: 1.25rem;
+    background: #eeecff;
+    color: #5b50d8;
+}
+
+.recurring-empty-icon .pi {
+    font-size: 1.7rem;
+}
+
+.recurring-empty h2 {
+    margin: 1.25rem 0 .45rem;
+    font-size: 1.3rem;
+    color: #252943;
+}
+
+.recurring-empty p {
+    margin: 0 0 1.5rem;
+    max-width: 34rem;
+    color: #72768c;
+    line-height: 1.6;
+}
+
+.recurring-empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: .75rem;
+}
+
+/* Sidebar Editor */
+.recurring-editor.p-sidebar {
+    width: min(31rem, 100vw);
+}
+
+.recurring-editor .p-sidebar-header {
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid #efeff7;
+}
+
+.recurring-editor .p-sidebar-header h2 {
+    margin: 0;
+    color: #252943;
+    font-size: 1.2rem;
+}
+
+.recurring-editor .p-sidebar-content {
+    display: flex;
+    flex-direction: column;
+    padding: 1.25rem 1.5rem;
+}
+
+.recurring-editor-form {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 1.25rem;
+}
+
+.recurring-editor-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+    flex: 1;
+}
+
+.recurring-field {
+    display: flex;
+    flex-direction: column;
+    gap: .45rem;
+}
+
+.recurring-field-label {
+    color: #363b52;
+    font-size: .86rem;
+    font-weight: 600;
+}
+
+.recurring-field-hint {
+    color: #64748b;
+    font-size: .78rem;
+    line-height: 1.4;
+}
+
+.recurring-input {
+    width: 100%;
+    border-radius: .65rem;
+}
+
+.recurring-select {
+    width: 100%;
+    min-height: 2.65rem;
+    padding: 0 .75rem;
+    border: 1px solid #ced4da;
+    border-radius: .65rem;
+    background: #fff;
+    color: #252943;
+    font: inherit;
+    font-size: .9rem;
+}
+
+.recurring-form-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .85rem;
+}
+
+.recurring-choice-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .5rem;
+}
+
+.recurring-choice-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .35rem;
+    padding: .7rem .45rem;
+    border: 1.5px solid #e2e5f0;
+    border-radius: .8rem;
+    background: #fff;
+    color: #475569;
+    cursor: pointer;
+    font: inherit;
+    font-size: .78rem;
+    font-weight: 600;
+    text-align: center;
+    transition: border-color .15s, background-color .15s, color .15s;
+}
+
+.recurring-choice-btn:hover {
+    border-color: #a5b4fc;
+    background: #f5f3ff;
+    color: #4338ca;
+}
+
+.recurring-choice-btn--active {
+    border-color: #5b50d8;
+    background: #eef2ff;
+    color: #4338ca;
+}
+
+.recurring-chip-row,
+.recurring-quick-days {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .45rem;
+}
+
+.recurring-chip-btn {
+    padding: .45rem .8rem;
+    border: 1px solid #e2e5f0;
+    border-radius: 999px;
+    background: #fff;
+    color: #475569;
+    cursor: pointer;
+    font: inherit;
+    font-size: .82rem;
+    font-weight: 600;
+    transition: border-color .15s, background-color .15s, color .15s;
+}
+
+.recurring-chip-btn:hover {
+    border-color: #c7c9f5;
+    background: #f5f3ff;
+    color: #4338ca;
+}
+
+.recurring-chip-btn--active {
+    border-color: #5b50d8;
+    background: #5b50d8;
+    color: #fff;
+}
+
+.recurring-editor-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: .75rem;
+    padding-top: 1rem;
+    border-top: 1px solid #efeff7;
+}
+
+.recurring-editor-actions .p-button {
+    border-radius: .65rem;
+    font-size: .88rem;
+}
+
+/* Detail Dialog */
+.recurring-detail-dialog.p-dialog {
+    width: min(30rem, calc(100% - 2rem));
+}
+
+.recurring-detail-hero {
+    padding: 1.1rem;
+    border-radius: .95rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    margin-bottom: 1.15rem;
+}
+
+.recurring-detail-amount {
+    margin: .65rem 0 .45rem;
+    font-size: 1.65rem;
+    font-weight: 700;
+}
+
+.recurring-detail-sync {
+    margin: 0;
+    color: #475569;
+    font-size: .85rem;
+    line-height: 1.45;
+}
+
+.recurring-detail-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .85rem 1rem;
+    margin: 0 0 1.25rem;
+}
+
+.recurring-detail-list dt {
+    color: #64748b;
+    font-size: .78rem;
+    font-weight: 600;
+    margin-bottom: .2rem;
+}
+
+.recurring-detail-list dd {
+    margin: 0;
+    color: #1e293b;
+    font-size: .92rem;
+    font-weight: 600;
+}
+
+.recurring-detail-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: .75rem;
+    padding-top: 1rem;
+    border-top: 1px solid #efeff7;
+}
+
+@media (max-width: 600px) {
+    .recurring-form-row,
+    .recurring-choice-grid,
+    .recurring-detail-list {
+        grid-template-columns: 1fr;
+    }
+
+    .recurring-search {
+        flex-basis: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .recurring-card {
+        transition: none;
+    }
+
+    .recurring-card:hover {
+        transform: none;
+    }
+}

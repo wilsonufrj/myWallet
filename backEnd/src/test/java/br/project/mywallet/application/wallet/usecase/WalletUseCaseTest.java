@@ -29,12 +29,15 @@ class WalletUseCaseTest {
     @Mock private WalletQuery query;
     @Mock private CurrentUser currentUser;
     @Mock private UserQuery users;
+    @Mock private br.project.mywallet.application.month.query.FinancialCalendar calendar;
     @Autowired private WalletMapper mapper;
+    @Mock private br.project.mywallet.application.wallet.usecase.WalletWriteLock locks;
     private WalletUseCase useCase;
 
     @BeforeEach
     void setUp() {
-        useCase = new WalletUseCase(repository, mapper, query, currentUser, users);
+        useCase = new WalletUseCase(repository, mapper, query, currentUser, users, calendar, locks, org.mockito.Mockito.mock(br.project.mywallet.infrastructure.persistence.ICreditCardInvoiceRepository.class));
+        lenient().when(calendar.currentMonth()).thenReturn(java.time.YearMonth.of(2026, 12));
         var owner = TestData.user();
         lenient().when(currentUser.uuid()).thenReturn(owner.getUuid());
         lenient().when(users.getByUuid(owner.getUuid())).thenReturn(owner);
@@ -50,7 +53,11 @@ class WalletUseCaseTest {
         assertNull(captor.getValue().getId());
         assertNotNull(captor.getValue().getUuid());
         assertNotEquals(dto.getUuid(), captor.getValue().getUuid());
-        assertEquals(1, captor.getValue().getMonths().size());
+        assertEquals(24, captor.getValue().getMonths().size());
+        assertEquals(java.util.List.of(2026, 2027), captor.getValue().getYears().stream()
+                .map(br.project.mywallet.domain.model.WalletYear::getYear).toList());
+        assertTrue(captor.getValue().getYears().stream().allMatch(year -> year.getMonths().size() == 12));
+        assertTrue(captor.getValue().getMonths().stream().allMatch(month -> month.getWalletYear() != null));
         assertSame(captor.getValue(), captor.getValue().getMonths().get(0).getWallet());
     }
 
