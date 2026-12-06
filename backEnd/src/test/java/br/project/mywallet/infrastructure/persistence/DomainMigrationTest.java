@@ -242,7 +242,7 @@ class DomainMigrationTest {
         Flyway.configure().configuration(flyway.getConfiguration()).target("16").load().migrate();
         var originals = new java.util.HashMap<String, String>();
         try (var statement = connection.createStatement()) {
-            try (var rows = statement.executeQuery("SELECT uuid, row_to_json(t)::text FROM transaction t")) {
+            try (var rows = statement.executeQuery("SELECT uuid, (to_jsonb(t) - 'installment_schedule_completed')::text FROM transaction t")) {
                 while (rows.next()) originals.put(rows.getString(1), rows.getString(2));
             }
             statement.executeUpdate("INSERT INTO wallet (name, user_id) SELECT 'Unrelated wallet', id FROM users WHERE username='admin'");
@@ -250,7 +250,7 @@ class DomainMigrationTest {
         flyway.migrate();
         assertEquals(12, originals.size());
         try (var statement = connection.createStatement()) {
-            try (var rows = statement.executeQuery("SELECT uuid, row_to_json(t)::text FROM transaction t")) {
+            try (var rows = statement.executeQuery("SELECT uuid, (to_jsonb(t) - 'installment_schedule_completed')::text FROM transaction t")) {
                 while (rows.next()) {
                     if (originals.containsKey(rows.getString(1))) {
                         assertEquals(originals.remove(rows.getString(1)), rows.getString(2));
@@ -264,6 +264,66 @@ class DomainMigrationTest {
                     assertTrue(rows.next());
                     assertEquals(0, rows.getInt(1));
                 }
+            }
+        }
+    }
+
+    @Test
+    void recurringRegistrationMigration_ShouldInferEarliestSkippedOccurrenceAndKeepRulesWithoutHistory() throws Exception {
+        Flyway.configure().configuration(flyway.getConfiguration()).target("18").load().migrate();
+        String uuid;
+        try (var statement = connection.createStatement()) {
+            statement.executeUpdate("INSERT INTO wallet_year(wallet_id,year) SELECT id,2024 FROM wallet WHERE name='Example wallet' "
+                    + "ON CONFLICT(wallet_id,year) DO NOTHING");
+            statement.executeUpdate("INSERT INTO month(name,year,wallet_id,wallet_year_id) "
+                    + "SELECT 'JANUARY',2024,wallet_id,id FROM wallet_year WHERE year=2024 "
+                    + "ON CONFLICT(wallet_id,name,year) DO NOTHING");
+            statement.executeUpdate("INSERT INTO recurring_transaction(wallet_id,description,amount,category,day_of_month,bank,payment_method,transaction_type,responsible_person) "
+                    + "SELECT id,'Legacy registration',30,'FIXED_EXPENSE',10,'NUBANK','PIX','DEBIT','Ana' FROM wallet WHERE name='Example wallet'");
+            statement.executeUpdate("INSERT INTO recurring_occurrence(recurring_transaction_id,month_id,state) "
+                    + "SELECT r.id,m.id,'SKIPPED' FROM recurring_transaction r JOIN month m ON m.wallet_id=r.wallet_id "
+                    + "WHERE r.description='Legacy registration' AND m.year=2024 AND m.name='JANUARY'");
+            statement.executeUpdate("INSERT INTO recurring_transaction(wallet_id,description,amount,category,day_of_month,bank,payment_method,transaction_type,responsible_person) "
+                    + "SELECT id,'Legacy without history',30,'FIXED_EXPENSE',10,'NUBANK','PIX','DEBIT','Ana' FROM wallet WHERE name='Example wallet'");
+            try (var rows = statement.executeQuery("SELECT uuid FROM recurring_transaction WHERE description='Legacy registration'")) {
+                assertTrue(rows.next());
+                uuid = rows.getString(1);
+            }
+        }
+        flyway.migrate();
+        try (var statement = connection.createStatement()) {
+            try (var rows = statement.executeQuery("SELECT start_month FROM recurring_transaction WHERE uuid='" + uuid + "'::uuid")) {
+                assertTrue(rows.next());
+                assertEquals(java.time.LocalDate.of(2024, 1, 1), rows.getDate(1).toLocalDate());
+            }
+            try (var rows = statement.executeQuery("SELECT start_month=date_trunc('month',CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo')::date "
+                    + "FROM recurring_transaction WHERE description='Legacy without history'")) {
+                assertTrue(rows.next());
+                assertTrue(rows.getBoolean(1));
+            }
+            assertEquals("23514", assertThrows(SQLException.class, () -> statement.executeUpdate(
+                    "UPDATE recurring_transaction SET start_month='2024-01-15' WHERE uuid='" + uuid + "'::uuid")).getSQLState());
+            assertEquals(0, flyway.migrate().migrationsExecuted);
+        }
+    }
+
+    @Test
+    void installmentCompletionMigration_ShouldMarkLegacyRowsPendingAndPreserveCompletedRowsOnRerun() throws Exception {
+        Flyway.configure().configuration(flyway.getConfiguration()).target("17").load().migrate();
+        flyway.migrate();
+        try (var statement = connection.createStatement()) {
+            try (var rows = statement.executeQuery("SELECT count(*), bool_and(installment_schedule_completed=false) FROM transaction")) {
+                assertTrue(rows.next());
+                assertTrue(rows.getInt(1) > 0);
+                assertTrue(rows.getBoolean(2));
+            }
+            statement.executeUpdate("UPDATE transaction SET installment_schedule_completed=true WHERE id=(SELECT min(id) FROM transaction)");
+            assertThrows(SQLException.class, () -> statement.executeUpdate(
+                    "UPDATE transaction SET installment_schedule_completed=null WHERE id=(SELECT min(id) FROM transaction)"));
+            assertEquals(0, flyway.migrate().migrationsExecuted);
+            try (var rows = statement.executeQuery("SELECT count(*) FROM transaction WHERE installment_schedule_completed=true")) {
+                assertTrue(rows.next());
+                assertEquals(1, rows.getInt(1));
             }
         }
     }

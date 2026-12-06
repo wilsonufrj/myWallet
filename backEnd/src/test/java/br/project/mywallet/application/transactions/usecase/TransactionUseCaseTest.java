@@ -31,11 +31,36 @@ class TransactionUseCaseTest {
     @Mock private br.project.mywallet.application.wallet.usecase.WalletWriteLock locks;
     @Mock private br.project.mywallet.infrastructure.persistence.IRecurringOccurrenceRepository occurrences;
     @Mock private br.project.mywallet.application.creditcard.query.CreditCardQuery cards;
+    @Mock private TransactionInstallmentCreator installments;
     private TransactionUseCase useCase;
 
     @BeforeEach
     void setUp() {
-        useCase = new TransactionUseCase(repository, mapper, query, parentQuery, locks, occurrences, cards, org.mockito.Mockito.mock(br.project.mywallet.application.creditcard.usecase.CreditCardInvoiceLifecycle.class));
+        useCase = new TransactionUseCase(repository, mapper, query, parentQuery, locks, occurrences, cards, org.mockito.Mockito.mock(br.project.mywallet.application.creditcard.usecase.CreditCardInvoiceLifecycle.class), installments);
+    }
+
+    @Test
+    void create_WhenInstallmentsRequested_ShouldGenerateScheduleAndReturnFirstInstallment() {
+        var source = TestData.transaction();
+        var dto = mapper.toDTO(source);
+        dto.setInstallments(3);
+        var first = TestData.transaction();
+        first.setAmount(new java.math.BigDecimal("40.00"));
+        first.setInstallments(3);
+        first.setInstallmentGroupUuid(UUID.randomUUID());
+        when(parentQuery.getByUuid(dto.getMonth().getUuid())).thenReturn(source.getMonth());
+        when(installments.create(any())).thenReturn(first);
+
+        var result = useCase.create(dto);
+
+        assertEquals(first.getUuid(), result.getUuid());
+        assertEquals(first.getAmount(), result.getAmount());
+        assertEquals(first.getInstallmentGroupUuid(), result.getInstallmentGroupUuid());
+        var order = inOrder(locks, parentQuery, installments);
+        order.verify(locks).forMonth(dto.getMonth().getUuid());
+        order.verify(parentQuery).getByUuid(dto.getMonth().getUuid());
+        order.verify(installments).create(any());
+        verifyNoInteractions(repository);
     }
 
     @Test

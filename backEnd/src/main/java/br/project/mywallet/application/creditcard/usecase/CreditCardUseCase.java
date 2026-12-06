@@ -162,6 +162,7 @@ public class CreditCardUseCase {
             tx.setInstallments(totalInstallments);
             tx.setInstallmentNumber(i + 1);
             tx.setInstallmentGroupUuid(groupUuid);
+            tx.completeInstallmentSchedule();
             tx.setIncome(false);
             tx.setBank(card.getBank());
             tx.setPaymentMethod(PaymentMethod.CARD);

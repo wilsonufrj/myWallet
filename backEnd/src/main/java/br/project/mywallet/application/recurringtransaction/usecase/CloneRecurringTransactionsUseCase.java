@@ -1,6 +1,7 @@
 package br.project.mywallet.application.recurringtransaction.usecase;
 
 import br.project.mywallet.application.creditcard.query.CreditCardQuery;
+import br.project.mywallet.application.month.query.FinancialCalendar;
 
 import br.project.mywallet.application.dto.CloneRecurringTransactionsRequest;
 import br.project.mywallet.application.dto.RecurringTransactionDTO;
@@ -26,11 +27,13 @@ public class CloneRecurringTransactionsUseCase {
     private final WalletQuery wallets;
     private final WalletWriteLock locks;
     private final RecurringTransactionSynchronizer synchronizer;
+    private final FinancialCalendar calendar;
 
     public CloneRecurringTransactionsUseCase(IRecurringTransactionRepository repository, RecurringTransactionMapper mapper,
             RecurringTransactionQuery recurring, WalletQuery wallets, WalletWriteLock locks,
             RecurringTransactionSynchronizer synchronizer,
-            CreditCardQuery cards) {
+            CreditCardQuery cards, FinancialCalendar calendar) {
+        this.calendar = calendar;
         this.cards = cards;
         this.repository = repository;
         this.mapper = mapper;
@@ -57,7 +60,7 @@ public class CloneRecurringTransactionsUseCase {
         var card = request.targetCreditCardUuid() == null ? null : cards.getByUuid(request.targetCreditCardUuid());
         var copies = request.recurringTransactionUuids().stream()
                 .map(recurring::getByUuid)
-                .map(rule -> rule.copyTo(target, card))
+                .map(rule -> rule.copyTo(target, card, calendar.currentMonth()))
                 .peek(br.project.mywallet.domain.model.RecurringTransaction::requireCreditCardForExpense)
                 .toList();
         target.getRecurringTransactions().addAll(copies);

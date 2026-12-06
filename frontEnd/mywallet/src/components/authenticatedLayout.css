@@ -1,6 +1,6 @@
 .app-shell {
     display: grid;
-    grid-template-columns: 17rem minmax(0, 1fr);
+    grid-template-columns: 15.5rem minmax(0, 1fr);
     min-height: 100vh;
     color: var(--text-color, #334155);
     font-family: var(--font-family, Arial, sans-serif);
@@ -33,9 +33,11 @@
 .app-sidebar-brand { padding: .5rem .75rem 1.75rem; }
 .app-brand .pi { font-size: 1.4rem; }
 .app-navigation { flex: 1; overflow-y: auto; min-height: 0; }
-.app-wallet-list, .app-month-list { padding: 0; margin: 0; list-style: none; }
-.app-wallet-list > li { margin-bottom: .5rem; }
+.app-wallet-list { padding: 0; margin: 0; list-style: none; }
+.app-wallet-list > li { margin-bottom: .25rem; }
 .app-nav-section { margin: 1.75rem .75rem .75rem; color: var(--text-color-secondary, #64748b); font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.app-wallets-toggle { display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: calc(100% - 1.5rem); min-height: 2.75rem; padding: 0; border: 0; background: transparent; cursor: pointer; font-family: inherit; text-align: left; }
+.app-wallets-toggle .pi { font-size: .65rem; }
 .app-nav-link {
     display: flex;
     align-items: center;
@@ -44,16 +46,15 @@
     padding: .75rem;
     border-radius: .5rem;
     color: var(--text-color, #334155);
+    font-size: .875rem;
     text-decoration: none;
     transition: background-color .15s;
 }
-.app-nav-link:hover, .app-wallet-toggle:hover { background: var(--surface-hover, #f1f5f9); }
-.app-nav-link.active { background: var(--highlight-bg, #eef2ff); color: var(--highlight-text-color, #4338ca); font-weight: 600; }
-.app-nav-label { min-width: 0; overflow-wrap: anywhere; }
-.app-wallet-row { display: flex; align-items: center; gap: .25rem; }
-.app-wallet-row > .app-nav-link { flex: 1; min-width: 0; }
-.app-wallet-current > .app-wallet-row > .app-nav-link { color: var(--primary-color, #6366f1); }
-.app-wallet-toggle, .app-menu-toggle, .app-nav-retry {
+.app-nav-link:hover { background: var(--surface-hover, #f1f5f9); }
+.app-nav-link.active, .app-nav-link.app-wallet-current { background: var(--highlight-bg, #eef2ff); color: var(--highlight-text-color, #4338ca); font-weight: 600; }
+.app-nav-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-nav-link .pi { flex-shrink: 0; font-size: .95rem; }
+.app-menu-toggle, .app-nav-retry {
     border: 0;
     border-radius: .5rem;
     background: transparent;
@@ -61,11 +62,7 @@
     cursor: pointer;
     font: inherit;
 }
-.app-wallet-toggle { flex-shrink: 0; width: 2.75rem; height: 2.75rem; }
-.app-month-list { margin: .25rem 0 .5rem 1.2rem; padding-left: .65rem; border-left: 1px solid var(--surface-border, #e2e8f0); }
-.app-month-link { font-size: .9rem; }
-.app-month-year { color: var(--text-color-secondary, #64748b); font-size: .8rem; white-space: nowrap; }
-.app-nav-empty, .app-nav-message { padding: .5rem .75rem; color: var(--text-color-secondary, #64748b); font-size: .85rem; line-height: 1.5; }
+.app-nav-message { padding: .5rem .75rem; color: var(--text-color-secondary, #64748b); font-size: .85rem; line-height: 1.5; }
 .app-nav-retry { padding: .5rem 0; color: var(--primary-color, #6366f1); text-decoration: underline; }
 .app-sidebar-footer { display: flex; flex-direction: column; gap: .75rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--surface-border, #e2e8f0); }
 .app-user { display: flex; align-items: center; gap: .75rem; padding: .5rem .75rem; overflow-wrap: anywhere; }

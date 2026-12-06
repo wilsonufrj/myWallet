@@ -136,6 +136,72 @@ class WalletYearPostgresTest extends SecurityIntegrationSupport {
     }
 
     @Test
+    void createPastYearOrMonth_ShouldNotGenerateBeforeRecurringRegistration() throws Exception {
+        send(post("/api/recurring-transaction"), Map.of("wallet", Map.of("uuid", wallet.get("uuid").asText()),
+                "description", "Rent", "amount", 40, "category", "FIXED_EXPENSE", "dayOfMonth", 31,
+                "bank", "NUBANK", "paymentMethod", "PIX", "transactionType", "DEBIT", "responsiblePerson", "Ana"));
+
+        var pastYear = send(post("/api/wallet-year"), year(2024));
+        for (var m : pastYear.get("months")) assertTrue(m.get("transactions").isEmpty());
+
+        send(post("/api/month"), Map.of("name", "FEBRUARY", "year", 2025,
+                "wallet", Map.of("uuid", wallet.get("uuid").asText())));
+        for (var m : send(get("/api/wallet/{uuid}", wallet.get("uuid").asText()), null).get("months")) {
+            if (m.get("year").asInt() == 2025) assertTrue(m.get("transactions").isEmpty());
+        }
+        var futureYear = send(post("/api/wallet-year"), year(2028));
+        for (var m : futureYear.get("months")) assertEquals(1, m.get("transactions").size());
+        assertEquals("2028-02-29", futureYear.get("months").get(1).get("transactions").get(0).get("date").asText());
+    }
+
+    @Test
+    void createInstallmentTransaction_ShouldCompleteNextYearWithRecurringAndStopAtLastInstallment() throws Exception {
+        send(post("/api/recurring-transaction"), Map.of("wallet", Map.of("uuid", wallet.get("uuid").asText()),
+                "description", "Rent", "amount", 40, "category", "FIXED_EXPENSE", "dayOfMonth", 31,
+                "bank", "NUBANK", "paymentMethod", "PIX", "transactionType", "DEBIT", "responsiblePerson", "Ana"));
+        var body = new HashMap<String, Object>();
+        body.put("date", "2027-12-31");
+        body.put("description", "Furniture");
+        body.put("amount", new BigDecimal("300.01"));
+        body.put("installments", 3);
+        body.put("income", false);
+        body.put("bank", "NUBANK");
+        body.put("paymentMethod", "PIX");
+        body.put("status", "PAID");
+        body.put("responsiblePerson", "Ana");
+        body.put("transactionType", "DEBIT");
+        body.put("month", Map.of("uuid", month(2027, "DECEMBER").get("uuid").asText()));
+
+        var first = send(post("/api/transaction"), body);
+
+        assertEquals(new BigDecimal("100.01"), first.get("amount").decimalValue());
+        assertEquals(1, first.get("installmentNumber").asInt());
+        assertEquals("PAID", first.get("status").asText());
+        String group = first.get("installmentGroupUuid").asText();
+        assertEquals(3, jdbc.queryForObject("SELECT count(*) FROM transaction WHERE installment_group_uuid=?::uuid", Integer.class, group));
+        assertEquals(new BigDecimal("300.01"), jdbc.queryForObject(
+                "SELECT sum(amount) FROM transaction WHERE installment_group_uuid=?::uuid", BigDecimal.class, group));
+        for (var m : java.util.List.of(month(2028, "JANUARY"), month(2028, "FEBRUARY"))) {
+            assertEquals(2, m.get("transactions").size());
+            for (var tx : m.get("transactions")) {
+                if (tx.get("installmentGroupUuid").isNull()) continue;
+                assertEquals(group, tx.get("installmentGroupUuid").asText());
+                assertEquals("UNPAID", tx.get("status").asText());
+                assertEquals(100, tx.get("amount").asInt());
+                assertNotEquals(first.get("uuid"), tx.get("uuid"));
+                if (tx.get("installmentNumber").asInt() == 3) assertEquals("2028-02-29", tx.get("date").asText());
+            }
+        }
+        assertEquals(1, month(2028, "MARCH").get("transactions").size());
+        assertEquals(3, send(get("/api/wallet-year").param("walletUuid", wallet.get("uuid").asText()), null).size());
+
+        body.put("amount", new BigDecimal("0.02"));
+        mvc.perform(post("/api/transaction").header("Authorization", owner).contentType("application/json")
+                .content(json.writeValueAsString(body))).andExpect(status().isBadRequest());
+        assertEquals(3, jdbc.queryForObject("SELECT count(*) FROM transaction WHERE installment_group_uuid=?::uuid", Integer.class, group));
+    }
+
+    @Test
     void createYear_WhenRecurringGenerationFails_ShouldRollBackYearMonthsAndOccurrences() throws Exception {
         String cardUuid = send(post("/api/credit-card"), Map.of("name", "Limited card", "bank", "NUBANK",
                 "paymentDay", 10, "creditLimit", 600, "wallet", Map.of("uuid", wallet.get("uuid").asText())))

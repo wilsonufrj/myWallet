@@ -51,8 +51,11 @@ public class Transaction {
     @Column(name = "installment_number", nullable = false)
     private Integer installmentNumber = 1;
 
-    @Column(name = "installment_group_uuid", updatable = false)
+    @Column(name = "installment_group_uuid")
     private UUID installmentGroupUuid;
+
+    @Column(name = "installment_schedule_completed", nullable = false)
+    private boolean installmentScheduleCompleted;
 
     @Column(name = "income")
     private Boolean income;
@@ -226,8 +229,16 @@ public class Transaction {
     }
 
     public void setInstallmentGroupUuid(UUID installmentGroupUuid) {
+        if (this.installmentGroupUuid != null && !this.installmentGroupUuid.equals(installmentGroupUuid)) {
+            throw new IllegalArgumentException("Installment group cannot be changed");
+        }
         this.installmentGroupUuid = installmentGroupUuid;
     }
+
+    @JsonIgnore
+    public boolean isInstallmentScheduleCompleted() { return installmentScheduleCompleted; }
+
+    public void completeInstallmentSchedule() { installmentScheduleCompleted = true; }
 
     public Bank getBank() {
         return bank;

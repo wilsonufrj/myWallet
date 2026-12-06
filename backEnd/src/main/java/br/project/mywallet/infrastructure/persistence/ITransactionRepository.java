@@ -11,6 +11,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
  * @author wilsonramos
  */
 public interface ITransactionRepository extends JpaRepository<Transaction, Long> {
+    java.util.List<Transaction> findAllByMonth_Wallet_UuidAndInstallmentsGreaterThanOrderByDateAscInstallmentNumberAscUuidAsc(
+            UUID walletUuid, Integer installments);
     Optional<Transaction> findByUuidAndMonth_Wallet_Owner_Uuid(UUID uuid, UUID ownerUuid);
     java.util.List<Transaction> findAllByMonth_Wallet_Owner_Uuid(UUID ownerUuid);
     java.util.List<Transaction> findAllByCreditCard_UuidAndMonth_Wallet_Owner_UuidAndDateGreaterThanEqualAndDateLessThanOrderByDateAscUuidAsc(

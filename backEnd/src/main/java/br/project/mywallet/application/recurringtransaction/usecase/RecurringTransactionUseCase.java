@@ -65,14 +65,13 @@ public class RecurringTransactionUseCase {
         RecurringTransaction entity = mapper.toEntity(dto);
         Wallet wallet = locks.forWallet(dto.getWallet().getUuid());
         entity.setWallet(wallet);
+        entity.startIn(calendar.currentMonth());
         entity.setCreditCard(dto.getCreditCardUuid() == null ? null : cards.getByUuid(dto.getCreditCardUuid()));
         entity.requireCreditCardForExpense();
         entity.validate();
         wallet.getRecurringTransactions().add(entity);
         repository.save(entity);
-        if (entity.getCreditCard() != null) {
-            ensureCurrentMonthExists(wallet);
-        }
+        ensureCurrentMonthExists(wallet);
         synchronizer.synchronize(entity);
         invoiceLifecycle.synchronize(entity.getWallet());
         return mapper.toDTO(entity);

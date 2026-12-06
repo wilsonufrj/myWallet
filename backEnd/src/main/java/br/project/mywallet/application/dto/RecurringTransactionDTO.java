@@ -2,6 +2,7 @@ package br.project.mywallet.application.dto;
 
 import java.util.UUID;
 import java.math.BigDecimal;
+import java.time.YearMonth;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import br.project.mywallet.domain.enums.Bank;
 import br.project.mywallet.domain.enums.RecurringCategory;
@@ -21,9 +22,13 @@ public class RecurringTransactionDTO {
     private String responsiblePerson;
     private UUID creditCardUuid;
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private YearMonth startMonth;
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private boolean income;
 
     public UUID getUuid() { return uuid; }
+    public YearMonth getStartMonth() { return startMonth; }
+    public void setStartMonth(YearMonth startMonth) { this.startMonth = startMonth; }
     public void setUuid(UUID uuid) { this.uuid = uuid; }
     public WalletDTO getWallet() { return wallet; }
     public void setWallet(WalletDTO wallet) { this.wallet = wallet; }

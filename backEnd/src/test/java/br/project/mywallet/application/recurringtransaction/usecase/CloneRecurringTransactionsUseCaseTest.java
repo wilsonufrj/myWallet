@@ -38,6 +38,7 @@ class CloneRecurringTransactionsUseCaseTest {
     @Mock private CurrentUser currentUser;
     @Mock private WalletWriteLock locks;
     @Mock private RecurringTransactionSynchronizer synchronizer;
+    @Mock private br.project.mywallet.application.month.query.FinancialCalendar calendar;
     @Autowired private RecurringTransactionMapper mapper;
     @Autowired private WalletMapper walletMapper;
     private CloneRecurringTransactionsUseCase useCase;
@@ -48,7 +49,8 @@ class CloneRecurringTransactionsUseCaseTest {
         var walletQuery = new WalletQuery(wallets, walletMapper, currentUser);
         useCase = new CloneRecurringTransactionsUseCase(repository, mapper,
                 new RecurringTransactionQuery(repository, mapper, currentUser, walletQuery),
-                walletQuery, locks, synchronizer, org.mockito.Mockito.mock(br.project.mywallet.application.creditcard.query.CreditCardQuery.class));
+                walletQuery, locks, synchronizer, org.mockito.Mockito.mock(br.project.mywallet.application.creditcard.query.CreditCardQuery.class), calendar);
+        lenient().when(calendar.currentMonth()).thenReturn(java.time.YearMonth.of(2027, 1));
     }
 
     @Test
@@ -72,6 +74,7 @@ class CloneRecurringTransactionsUseCaseTest {
         var result = useCase.cloneRecurringTransactions(request);
 
         assertEquals(2, result.size());
+        assertEquals(java.time.YearMonth.of(2027, 1), result.get(0).getStartMonth());
         assertNotEquals(first.getUuid(), result.get(0).getUuid());
         assertNotEquals(second.getUuid(), result.get(1).getUuid());
         assertNotEquals(result.get(0).getUuid(), result.get(1).getUuid());

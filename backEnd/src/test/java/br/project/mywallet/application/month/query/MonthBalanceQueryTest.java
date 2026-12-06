@@ -37,6 +37,8 @@ class MonthBalanceQueryTest {
         var wallet = month.getWallet().getUuid();
         when(months.getByUuid(month.getUuid())).thenReturn(month);
         when(currentUser.uuid()).thenReturn(owner);
+        when(repository.findByWallet_UuidAndWallet_Owner_UuidAndNameAndYear(wallet, owner, "NOVEMBER", 2026))
+                .thenReturn(Optional.empty());
         when(repository.findByWallet_UuidAndWallet_Owner_UuidAndNameAndYear(wallet, owner, "JANUARY", 2027))
                 .thenReturn(Optional.empty());
 

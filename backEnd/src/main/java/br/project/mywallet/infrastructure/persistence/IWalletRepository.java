@@ -10,6 +10,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
  * @author wilsonramos
  */
 public interface IWalletRepository extends JpaRepository<Wallet, Long>{
+    @org.springframework.data.jpa.repository.Query("select w.uuid from Wallet w order by w.uuid")
+    java.util.List<UUID> findAllUuids();
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select w from Wallet w where w.uuid = :uuid")
+    Optional<Wallet> lockForProjection(UUID uuid);
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("select w from Wallet w where w.uuid = :uuid")
     Optional<Wallet> lockForInvoiceProcessing(UUID uuid);

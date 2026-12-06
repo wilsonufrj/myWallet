@@ -27,11 +27,13 @@ public class TransactionUseCase {
     private final WalletWriteLock locks;
     private final IRecurringOccurrenceRepository occurrences;
     private final CreditCardQuery cards;
+    private final TransactionInstallmentCreator installments;
 
     public TransactionUseCase(ITransactionRepository repository, TransactionMapper mapper, TransactionQuery query, MonthQuery parentQuery,
             WalletWriteLock locks,
             IRecurringOccurrenceRepository occurrences, CreditCardQuery cards,
-            CreditCardInvoiceLifecycle invoiceLifecycle) {
+            CreditCardInvoiceLifecycle invoiceLifecycle, TransactionInstallmentCreator installments) {
+        this.installments = installments;
         this.invoiceLifecycle = invoiceLifecycle;
         this.repository = repository;
         this.mapper = mapper;
@@ -53,8 +55,13 @@ public class TransactionUseCase {
         entity.setCreditCard(dto.getCreditCardUuid() == null ? null : cards.getByUuid(dto.getCreditCardUuid()));
         entity.requireCreditCardForExpense();
         entity.validate();
-        entity.attachToCreditCard();
-        repository.save(entity);
+        if (entity.getInstallments() > 1) {
+            entity = installments.create(entity);
+        } else {
+            entity.attachToCreditCard();
+            entity.getMonth().getTransactions().add(entity);
+            repository.save(entity);
+        }
         invoiceLifecycle.synchronize(entity.getMonth().getWallet());
         return mapper.toDTO(entity);
     }

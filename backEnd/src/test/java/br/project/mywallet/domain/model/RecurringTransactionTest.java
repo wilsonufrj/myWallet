@@ -12,6 +12,16 @@ import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RecurringTransactionTest {
+    @Test
+    void generate_WhenMonthPrecedesRegistration_ShouldReject() {
+        var rule = TestData.recurring();
+        var before = new Month("NOVEMBER", 2026, rule.getWallet(), new ArrayList<>());
+        assertFalse(rule.appliesTo(before));
+        assertThrows(IllegalArgumentException.class, () -> rule.generate(before));
+        assertThrows(IllegalArgumentException.class, () -> rule.startIn(java.time.YearMonth.of(2027, 1)));
+        assertEquals(java.time.YearMonth.of(2026, 12), rule.getStartMonth());
+    }
+
     @ParameterizedTest
     @CsvSource({"FIXED_EXPENSE,DEBIT,PIX", "NON_NEGOTIABLE_LUXURY,CREDIT,CARD", "RECURRING_INCOME,DEBIT,PIX"})
     void copyTo_ShouldPreserveRulesWithIndependentIdentity(RecurringCategory category, TransactionType type,

@@ -154,7 +154,7 @@ const Resumo: React.FC = () => {
                             icon="pi pi-arrow-left"
                             text
                             className="resumo-back-button"
-                            onClick={() => navigate(`/mes/${dados.wallet.uuid}`)}
+                            onClick={() => navigate(`/mes/${dados.wallet.uuid}?ano=${dados.year}`)}
                         />
                     </div>
                 )}

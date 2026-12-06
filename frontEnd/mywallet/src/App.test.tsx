@@ -113,7 +113,7 @@ test('opens the login form when startup has no valid refresh session', async () 
     expect(api.get).not.toHaveBeenCalled();
 });
 
-test('keeps the sidebar available while switching wallets and links to their months', async () => {
+test('keeps a compact wallet sidebar while switching wallets and opening the mobile menu', async () => {
     const walletA = { uuid: 'wallet-a', name: 'Pessoal', months: [{ uuid: 'month-a', name: 'Janeiro', year: 2026 }] };
     const walletB = { uuid: 'wallet-b', name: 'Família', months: [{ uuid: 'month-b', name: 'Fevereiro', year: 2026 }] };
     (api.get as jest.Mock).mockImplementation((path: string) => Promise.resolve({
@@ -121,9 +121,9 @@ test('keeps the sidebar available while switching wallets and links to their mon
     }));
     store.dispatch(loginUser.fulfilled(user, 'sidebar-session', { username: 'wilson', password: '' }));
     renderApp();
-    const navigation = screen.getByRole('navigation', { name: 'Carteiras e meses' });
+    const navigation = screen.getByRole('navigation', { name: 'Navegação principal' });
     const personalWallet = await within(navigation).findByRole('link', { name: 'Pessoal' });
-    expect(within(navigation).getByRole('link', { name: 'Janeiro 2026' })).toHaveAttribute('href', '/resumo/month-a');
+    expect(within(navigation).queryByText('Janeiro')).not.toBeInTheDocument();
     fireEvent.click(personalWallet);
     expect(await screen.findByRole('region', { name: 'Meses da carteira Pessoal' })).toBeInTheDocument();
     expect(personalWallet).toHaveAttribute('aria-current', 'page');
@@ -132,10 +132,11 @@ test('keeps the sidebar available while switching wallets and links to their mon
     expect(within(navigation).getByRole('link', { name: 'Família' })).toHaveAttribute('aria-current', 'page');
     expect(personalWallet).not.toHaveAttribute('aria-current');
     expect((api.get as jest.Mock).mock.calls.filter(([path]) => path === '/api/wallet')).toHaveLength(1);
-    fireEvent.click(within(navigation).getByRole('button', { name: 'Recolher meses de Família' }));
-    expect(within(navigation).queryByRole('link', { name: 'Fevereiro 2026' })).not.toBeInTheDocument();
-    fireEvent.click(within(navigation).getByRole('button', { name: 'Expandir meses de Família' }));
-    expect(within(navigation).getByRole('link', { name: 'Fevereiro 2026' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Acessar Fevereiro 2026' })).toHaveAttribute('href', '/resumo/month-b');
+    fireEvent.click(within(navigation).getByRole('button', { name: 'Suas carteiras' }));
+    expect(within(navigation).queryByRole('link', { name: 'Família' })).not.toBeInTheDocument();
+    fireEvent.click(within(navigation).getByRole('button', { name: 'Suas carteiras' }));
+    expect(within(navigation).getByRole('link', { name: 'Família' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Abrir menu' }));
     expect(screen.getByRole('button', { name: 'Fechar menu' })).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(within(navigation).getByRole('link', { name: 'Todas as carteiras' }));
@@ -159,7 +160,7 @@ test('prefills the right editor and updates the wallet card and navigation after
     await waitFor(() => expect(api.put).toHaveBeenCalledWith('/api/wallet/wallet-a', { name: 'Viagens' }));
     expect(await screen.findByRole('heading', { name: 'Viagens' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Viagens' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Janeiro 2026' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Janeiro 2026' })).not.toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Editar carteira' })).not.toBeInTheDocument());
     expect(screen.queryByText('Carteiras Pessoais')).not.toBeInTheDocument();
 });
@@ -252,4 +253,117 @@ test('requires confirmation before deleting a month', async () => {
 
     await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/api/month/month-a'));
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Janeiro' })).not.toBeInTheDocument());
+});
+
+function setupWalletMonths(months: Array<{ uuid: string; name: string; year: number; transactions?: never[] }>, query = '') {
+    const wallet = { uuid: 'wallet-years', name: 'Pessoal', months };
+    (api.get as jest.Mock).mockImplementation((path: string) => Promise.resolve({
+        data: path === '/api/wallet' ? [wallet] : wallet,
+    }));
+    window.history.replaceState({}, '', `/mes/wallet-years${query}`);
+    store.dispatch(loginUser.fulfilled(user, 'wallet-years-session', { username: 'wilson', password: '' }));
+    renderApp();
+    return wallet;
+}
+
+test('groups months by year, sorts the calendar and restores the selected year from the URL', async () => {
+    const year = new Date().getFullYear();
+    setupWalletMonths([
+        { uuid: 'old-march', name: 'Marco', year: year - 1 },
+        { uuid: 'new-december', name: 'Dezembro', year },
+        { uuid: 'old-january', name: 'Janeiro', year: year - 1 },
+        { uuid: 'new-march', name: 'Março', year },
+        { uuid: 'old-february', name: 'Fevereiro', year: year - 1 },
+    ], `?ano=${year - 1}`);
+    const oldYear = await screen.findByRole('region', { name: `Meses de ${year - 1}` });
+    await waitFor(() => expect(oldYear).toHaveAttribute('aria-busy', 'false'));
+    expect(within(oldYear).getAllByRole('heading').map(heading => heading.textContent)).toEqual(['Janeiro', 'Fevereiro', 'Marco']);
+    expect(screen.queryByRole('heading', { name: 'Dezembro' })).not.toBeInTheDocument();
+    const years = screen.getByRole('group', { name: 'Selecionar ano' });
+    expect(within(years).getAllByRole('button').map(button => button.textContent)).toEqual([String(year), String(year - 1)]);
+    expect(within(years).getByRole('button', { name: String(year - 1) })).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(within(years).getByRole('button', { name: String(year) }));
+    const newYear = screen.getByRole('region', { name: `Meses de ${year}` });
+    expect(within(newYear).getAllByRole('heading').map(heading => heading.textContent)).toEqual(['Março', 'Dezembro']);
+    expect(window.location.search).toBe(`?ano=${year}`);
+    expect(screen.queryByRole('heading', { name: 'Janeiro' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: `Acessar Março ${year}` })).toHaveAttribute('href', '/resumo/new-march');
+    expect(within(screen.getByRole('navigation', { name: 'Navegação principal' })).queryByText('Março')).not.toBeInTheDocument();
+});
+
+test('opens the current year by default even when future months exist', async () => {
+    const year = new Date().getFullYear();
+    setupWalletMonths([
+        { uuid: 'future', name: 'Janeiro', year: year + 1 },
+        { uuid: 'current', name: 'Dezembro', year },
+    ]);
+    expect(await screen.findByRole('heading', { name: 'Dezembro' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: String(year) })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('heading', { name: 'Janeiro' })).not.toBeInTheDocument();
+});
+
+test('falls back to the most recent year when the URL year is missing from the wallet', async () => {
+    setupWalletMonths([
+        { uuid: 'older', name: 'Janeiro', year: 2021 },
+        { uuid: 'latest', name: 'Fevereiro', year: 2022 },
+    ], '?ano=invalid');
+    expect(await screen.findByRole('heading', { name: 'Fevereiro' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '2022' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('heading', { name: 'Janeiro' })).not.toBeInTheDocument();
+});
+
+test('creates a month in the chosen year and selects the new year after saving', async () => {
+    setupWalletMonths([{ uuid: 'existing', name: 'Dezembro', year: 2025 }]);
+    await screen.findByRole('heading', { name: 'Dezembro' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Novo mês' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Novo mês' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText('Ano')).toHaveValue(2025);
+    fireEvent.change(within(dialog).getByLabelText('Nome do mês'), { target: { value: '  Janeiro  ' } });
+    fireEvent.change(within(dialog).getByLabelText('Ano'), { target: { value: '' } });
+    expect(within(dialog).getByRole('button', { name: 'Criar mês' })).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText('Ano'), { target: { value: '2027' } });
+    (api.post as jest.Mock).mockResolvedValue({ data: {
+        uuid: 'created', name: 'Janeiro', year: 2027, transactions: [], wallet: { uuid: 'wallet-years' },
+    } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Criar mês' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/month', {
+        name: 'Janeiro', year: 2027, wallet: { uuid: 'wallet-years' },
+    }));
+    expect(await screen.findByRole('heading', { name: 'Janeiro' })).toBeInTheDocument();
+    expect(window.location.search).toBe('?ano=2027');
+    expect(screen.getByRole('button', { name: '2027' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('heading', { name: 'Dezembro' })).not.toBeInTheDocument();
+});
+
+test('removes an empty year after deleting its last month and opens the remaining year', async () => {
+    setupWalletMonths([
+        { uuid: 'last-in-year', name: 'Janeiro', year: 2025 },
+        { uuid: 'remaining', name: 'Dezembro', year: 2024 },
+    ], '?ano=2025');
+    (api.delete as jest.Mock).mockResolvedValue({});
+    fireEvent.click(await screen.findByRole('button', { name: 'Excluir Janeiro 2025' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Excluir' }));
+    expect(await screen.findByRole('heading', { name: 'Dezembro' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '2025' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '2024' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+
+test.each([
+    ['English API names', ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE',
+        'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER']],
+    ['mixed Portuguese and English names', ['Janeiro', 'FEBRUARY', 'março', 'APRIL', 'Maio', 'JUNE',
+        'Julho', 'AUGUST', 'Setembro', 'OCTOBER', 'Novembro', 'DECEMBER']],
+])('orders canonical months chronologically for %s', async (_label, names) => {
+    const year = new Date().getFullYear();
+    const monthNames = names as string[];
+    setupWalletMonths(monthNames.map((name, index) => ({ uuid: `calendar-month-${index}`, name, year }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')));
+
+    const months = await screen.findByRole('region', { name: `Meses de ${year}` });
+    await waitFor(() => expect(months).toHaveAttribute('aria-busy', 'false'));
+    expect(within(months).getAllByRole('heading').map(heading => heading.textContent)).toEqual(monthNames);
 });

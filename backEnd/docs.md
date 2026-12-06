@@ -156,8 +156,10 @@ Criar outro ano usa, por exemplo:
 `year` deve estar entre 1 e 9999. Ano duplicado na mesma carteira retorna 409;
 entrada inválida retorna 400; carteira ou ano inexistente ou alheio retorna 404.
 UUID enviado pelo cliente é ignorado e `months` é somente leitura. Os meses
-recebem os lançamentos das recorrências ativas da carteira a partir do mês
-atual, incluindo anos futuros; meses anteriores permanecem históricos.
+recebem os lançamentos das recorrências ativas da carteira a partir do mês de
+cadastro de cada recorrência. Meses anteriores a esse início não recebem
+novos lançamentos dessa regra. Preencher um ano preserva
+ocorrências existentes, inclusive as alteradas ou canceladas manualmente.
 A criação inteira é transacional e as escritas são serializadas por carteira.
 
 O contrato existente de mês continua aceitando `name`, `year` e
@@ -166,6 +168,23 @@ outros meses. Um período já existente retorna 409, inclusive os meses criados
 pela projeção. Os fluxos de parcelamento e de fatura também vinculam os meses
 a um ano. Registrar uma fatura mantém a regra existente de não gerar novas
 dívidas recorrentes durante esse processamento.
+
+A manutenção automática verifica todas as carteiras ao iniciar a API e
+diariamente à meia-noite no fuso `America/Sao_Paulo`. Garante os 12 meses do ano
+atual e do seguinte, inclusive nas carteiras antigas e nas que não têm cartão.
+Em dezembro de 2026, garante 2027; não acrescenta 2028 por causa de dezembro.
+Ao mudar o ano atual para 2027, passa a garantir também 2028. Anos existentes,
+UUIDs e transações são preservados, e repetir a manutenção não duplica anos.
+Se a API estiver desligada na virada, a verificação acontece ao reiniciá-la.
+
+O calendário é persistido separadamente do preenchimento financeiro. Uma
+falha de validação financeira, como limite de cartão insuficiente, não remove
+o próximo ano nem interrompe a manutenção das demais carteiras. Falhas são
+registradas por carteira e etapa, para nova tentativa na execução seguinte.
+O agendamento usa `mywallet.projection.cron` (padrão `0 0 0 * * *`);
+`mywallet.projection.enabled=false` desabilita essa manutenção, inclusive na
+inicialização. O processamento é interno, sem novo endpoint público, e usa o
+mesmo bloqueio da carteira para serializar as escritas financeiras.
 
 A migração `V16__create_wallet_years.sql` agrupa os meses existentes por carteira
 e ano, completa os meses ausentes e preserva UUIDs e referências das transações.
@@ -195,6 +214,52 @@ Enums são strings: bancos `ITAU`, `PICPAY`, `NUBANK`; formas de pagamento
 `INVESTMENT`. `income` é obrigatório, inclusive quando `false`. Coleções filhas
 são gerenciadas pelos endpoints dos respectivos filhos. Referências aos pais
 são limitadas nos mappers para evitar recursão na serialização.
+
+Ao criar uma transação por `POST /api/transaction` com `installments > 1`,
+`amount` representa o valor total. Por exemplo, `amount: 300.01` e
+`installments: 3` geram parcelas de 100.01, 100.00 e 100.00 nos meses
+consecutivos, sem perder centavos. São aceitas até 120 parcelas, cada uma de
+pelo menos 0.01. A data deve pertencer ao mês informado; as próximas datas
+preservam o dia original, ajustando-o para o último dia nos meses mais curtos.
+Para compras de cartão, são mantidas as regras dos ciclos de fatura.
+
+A resposta continua sendo um objeto com a primeira parcela. Cada parcela tem
+UUID próprio, `installmentNumber` sequencial e o mesmo `installmentGroupUuid`.
+A primeira preserva o status informado; as demais começam como `UNPAID`.
+Compras vinculadas a cartão seguem a regra existente de status `PAID`, com
+quitação controlada pela fatura. O processamento cria os anos e meses ausentes,
+preenche suas recorrências ativas e termina na última parcela, inclusive
+quando atravessa anos. Toda a criação é atômica e limitada à carteira do usuário.
+Editar ou excluir uma parcela continua afetando apenas o lançamento selecionado;
+o valor de uma parcela editada é o valor daquele lançamento, sem redistribuição
+automática do grupo.
+
+### Completar parcelamentos antigos
+
+A migração `V18__track_installment_schedule_completion.sql` registra quais
+parcelamentos já foram completados. Ao iniciar a API e na manutenção diária,
+os parcelamentos antigos ainda pendentes de propagação recebem somente as
+parcelas ausentes, até a última. **O valor antigo já é o valor de cada parcela**:
+um registro antigo de 300.00 em 3 parcelas permanece em 300.00 e gera mais dois
+lançamentos de 300.00, sem dividir novamente seu valor. Novos cadastros seguem
+a regra de valor total descrita acima.
+
+Quando já existe grupo, a identificação usa `installmentGroupUuid` e
+`installmentNumber`, preservando UUIDs, datas, valores e status dos lançamentos
+existentes, inclusive alterações manuais. Sem grupo, o processamento reaproveita
+cópias do mês esperado com a mesma descrição, valor, quantidade de parcelas,
+receita/despesa, banco, forma e tipo de pagamento, responsável e cartão. Essas
+cópias recebem o mesmo grupo e a numeração correspondente, mesmo quando ainda
+têm a numeração antiga padrão 1. Status e dia do mês podem ser diferentes.
+Lançamentos de outras carteiras não são associados.
+
+As novas parcelas nascem pendentes; compras de cartão mantêm a regra de status
+controlado pela fatura. Se o primeiro registro disponível já é uma parcela
+intermediária, são completadas apenas as posteriores. Anos e meses necessários
+são criados com suas recorrências ativas. Ao concluir, o grupo fica marcado
+internamente como completo: repetir o processamento ou excluir uma parcela
+depois disso não a recria. Pagamentos de fatura e transações recorrentes não
+são tratados como parcelamentos antigos.
 
 ### Clonar transações para outra carteira
 
@@ -316,8 +381,17 @@ cria novas cópias. Para copiar somente um lançamento mensal avulso, utilizar
 
 ### Geração e exceções mensais
 
-- Criar um mês gera suas recorrências ativas. Cadastrar uma recorrência também
-  preenche o mês atual e os futuros já cadastrados na carteira.
+- Cadastrar uma recorrência registra o mês atual de São Paulo como início,
+  independentemente do mês aberto na tela. Gera uma ocorrência nesse mês e
+  em cada mês posterior já criado na carteira, até o último existente,
+  inclusive em outros anos. O dia informado não exclui o mês de cadastro,
+  mesmo quando esse dia já passou.
+- `startMonth`, no formato `YYYY-MM`, informa esse início na resposta e é
+  somente leitura. Enviá-lo na criação ou atualização não altera a data definida
+  pelo servidor. Uma cópia de recorrência começa no mês atual da clonagem.
+- Criar um mês ou ano gera as recorrências ativas cujo início seja igual ou
+  anterior ao período criado. A manutenção automática também completa
+  ocorrências ausentes desde o cadastro, preservando as existentes e as canceladas.
 - Editar a recorrência atualiza apenas transações pendentes gerenciadas no mês
   atual e nos futuros. Excluir a recorrência remove somente esses lançamentos
   e impede novas gerações. Meses anteriores e transações manuais permanecem.
@@ -338,11 +412,15 @@ unicidade por recorrência/mês. Não há endpoint para manipulá-las diretament
 Operações financeiras de escrita são serializadas por carteira; a geração e
 suas alterações são atômicas, com rollback integral em caso de erro.
 
-O calendário financeiro usa `America/Sao_Paulo`. Não há preenchimento de meses
-anteriores ao mês atual, agendador para criar meses, data final ou parcelamento
-entre meses nesta versão. Uma carteira nova continua criando o mês atual; como
-seu cadastro de recorrências começa vazio, adicionar recorrências preenche esse
-mês em seguida.
+O calendário financeiro usa `America/Sao_Paulo`. A geração alcança os meses
+existentes e continua quando outros meses são criados, sem data final fixa.
+Se o mês atual estiver ausente no cadastro de uma recorrência, ele é criado e
+associado ao seu ano. A manutenção anual mantém a previsão descrita acima.
+
+A migração `V19__persist_recurring_registration_month.sql` preserva os
+lançamentos antigos e deduz o início pela ocorrência mais antiga, inclusive
+as canceladas. Regras sem ocorrências conhecidas começam no mês atual da
+migração. Nenhum lançamento histórico é removido por essa atualização.
 
 ### Calendário, migração e erros
 

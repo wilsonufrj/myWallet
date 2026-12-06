@@ -49,6 +49,7 @@ class RecurringTransactionPostgresTest extends SecurityIntegrationSupport {
     @Autowired AccessTokenIssuer issuer;
     @MockitoBean FinancialCalendar calendar;
     @MockitoSpyBean RecurringTransactionSynchronizer synchronizer;
+    @Autowired br.project.mywallet.application.walletyear.usecase.WalletProjectionProcessor projections;
     String owner;
     String other;
     String walletUuid;
@@ -121,6 +122,58 @@ class RecurringTransactionPostgresTest extends SecurityIntegrationSupport {
 
     private void assertAmount(String expected, JsonNode transaction) {
         assertEquals(0, new BigDecimal(expected).compareTo(transaction.get("amount").decimalValue()));
+    }
+
+    @Test
+    void create_ShouldGenerateFromRegistrationThroughLastCreatedMonthAndKeepStartAfterCalendarChanges() throws Exception {
+        send(post("/api/wallet-year"), Map.of("year", 2029, "wallet", Map.of("uuid", walletUuid)));
+        send(post("/api/wallet-year"), Map.of("year", 2028, "wallet", Map.of("uuid", walletUuid)));
+        var body = rule();
+        body.put("startMonth", "1999-01");
+
+        var created = send(post("/api/recurring-transaction"), body);
+
+        assertEquals("2026-12", created.get("startMonth").asText());
+        var wallet = send(get("/api/wallet/" + walletUuid), null);
+        assertEquals(4, wallet.get("years").size());
+        for (var month : wallet.get("months")) {
+            boolean eligible = month.get("year").asInt() > 2026 || month.get("name").asText().equals("DECEMBER");
+            assertEquals(eligible ? 1 : 0, month.get("transactions").size());
+        }
+        assertEquals(37, jdbc.queryForObject("SELECT count(*) FROM recurring_occurrence o JOIN recurring_transaction r "
+                + "ON r.id=o.recurring_transaction_id WHERE r.uuid=?::uuid", Integer.class, created.get("uuid").asText()));
+        String firstUuid = transactions(currentMonthUuid).get(0).get("uuid").asText();
+        String januaryUuid = transactions(month("JANUARY", 2027)).get(0).get("uuid").asText();
+        deleteOwn("/api/transaction", januaryUuid);
+        when(calendar.currentMonth()).thenReturn(YearMonth.of(2027, 3));
+        when(calendar.today()).thenReturn(YearMonth.of(2027, 3).atDay(1));
+        projections.populateRecurring(UUID.fromString(walletUuid));
+        projections.populateRecurring(UUID.fromString(walletUuid));
+        assertTrue(transactions(month("JANUARY", 2027)).isEmpty());
+        assertTrue(transactions(month("NOVEMBER", 2026)).isEmpty());
+        assertEquals(firstUuid, transactions(currentMonthUuid).get(0).get("uuid").asText());
+        body.put("amount", 60);
+        body.put("startMonth", "2030-01");
+        var updated = send(put("/api/recurring-transaction/" + created.get("uuid").asText()), body);
+        assertEquals("2026-12", updated.get("startMonth").asText());
+        assertAmount("40", transactions(currentMonthUuid).get(0));
+        assertAmount("60", transactions(month("DECEMBER", 2029)).get(0));
+    }
+
+    @Test
+    void create_WhenRegistrationMonthWasDeleted_ShouldRestoreItForNonCardRecurringExpense() throws Exception {
+        deleteOwn("/api/month", currentMonthUuid);
+        var body = rule();
+        body.put("category", "FIXED_EXPENSE");
+        body.put("paymentMethod", "PIX");
+        var created = send(post("/api/recurring-transaction"), body);
+        String restored = month("DECEMBER", 2026);
+        assertNotEquals(currentMonthUuid, restored);
+        assertEquals(1, transactions(restored).size());
+        assertEquals(created.get("uuid"), transactions(restored).get(0).get("recurringTransactionUuid"));
+        assertTrue(transactions(month("NOVEMBER", 2026)).isEmpty());
+        assertEquals(13, jdbc.queryForObject("SELECT count(*) FROM recurring_occurrence o JOIN recurring_transaction r "
+                + "ON r.id=o.recurring_transaction_id WHERE r.uuid=?::uuid", Integer.class, created.get("uuid").asText()));
     }
 
     @Test

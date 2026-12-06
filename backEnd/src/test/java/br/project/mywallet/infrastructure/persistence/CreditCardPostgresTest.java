@@ -499,6 +499,35 @@ class CreditCardPostgresTest extends SecurityIntegrationSupport {
     }
 
     @Test
+    void createTransactionWithInstallments_ShouldGenerateCardPurchasesAndValidateFullTotal() throws Exception {
+        var body = cardBody();
+        body.put("paymentDay", 10);
+        String card = send(post("/api/credit-card"), body).get("uuid").asText();
+        var expense = purchase(card);
+        expense.put("installments", 3);
+        expense.put("amount", new BigDecimal("120.00"));
+
+        var first = send(post("/api/transaction"), expense);
+
+        assertEquals(40, first.get("amount").asInt());
+        String group = first.get("installmentGroupUuid").asText();
+        assertEquals(3, jdbc.queryForObject("SELECT count(*) FROM transaction t JOIN credit_card c ON c.id=t.credit_card_id "
+                + "WHERE c.uuid=?::uuid AND t.installment_group_uuid=?::uuid AND t.status='PAID' "
+                + "AND t.credit_card_invoice_id IS NOT NULL", Integer.class, card, group));
+        assertEquals(new BigDecimal("120.00"), jdbc.queryForObject(
+                "SELECT sum(amount) FROM transaction WHERE installment_group_uuid=?::uuid", BigDecimal.class, group));
+        assertEquals(3, jdbc.queryForObject("SELECT count(DISTINCT credit_card_invoice_id) FROM transaction "
+                + "WHERE installment_group_uuid=?::uuid", Integer.class, group));
+        assertEquals(880, send(get("/api/credit-card/" + card), null).get("availableLimit").asInt());
+
+        expense.put("amount", 900);
+        mvc.perform(post("/api/transaction").header("Authorization", owner).contentType("application/json")
+                .content(json.writeValueAsString(expense))).andExpect(status().isBadRequest());
+        assertEquals(3, jdbc.queryForObject("SELECT count(*) FROM transaction WHERE credit_card_id="
+                + "(SELECT id FROM credit_card WHERE uuid=?::uuid)", Integer.class, card));
+    }
+
+    @Test
     void installmentInvoicePayment_ShouldReleaseOnlySettledInstallmentAndAllowWalletDeletion() throws Exception {
         var body = cardBody(); body.put("paymentDay", 10);
         String card = send(post("/api/credit-card"), body).get("uuid").asText();

@@ -45,21 +45,21 @@ public class RecurringTransactionSynchronizer {
             if (!wallet.getUuid().equals(month.getWallet().getUuid())) {
                 throw new IllegalArgumentException("Months must belong to the same wallet");
             }
-            if (!month.period().isBefore(calendar.currentMonth())) {
-                rules.forEach(rule -> synchronize(rule, month));
-            }
+            rules.forEach(rule -> synchronize(rule, month, false));
         }
         invoiceLifecycle.synchronize(wallet);
     }
 
     public void synchronize(RecurringTransaction rule) {
+        var currentMonth = calendar.currentMonth();
         months.findAllByWallet_UuidAndWallet_Owner_Uuid(rule.getWallet().getUuid(), rule.getWallet().getOwner().getUuid())
-                .stream().filter(month -> !month.period().isBefore(calendar.currentMonth()))
-                .forEach(month -> synchronize(rule, month));
+                .stream().sorted(java.util.Comparator.comparing(Month::period))
+                .forEach(month -> synchronize(rule, month, !month.period().isBefore(currentMonth)));
         invoiceLifecycle.synchronize(rule.getWallet());
     }
 
-    private void synchronize(RecurringTransaction rule, Month month) {
+    private void synchronize(RecurringTransaction rule, Month month, boolean updateExisting) {
+        if (!rule.appliesTo(month)) return;
         var existing = occurrences.findByRecurringTransaction_UuidAndMonth_Uuid(rule.getUuid(), month.getUuid());
         if (existing.isEmpty()) {
             if (rule.isActive()) {
@@ -72,6 +72,7 @@ public class RecurringTransactionSynchronizer {
             }
             return;
         }
+        if (!updateExisting) return;
         RecurringOccurrence occurrence = existing.get();
         if (!occurrence.canSynchronize()) {
             return;

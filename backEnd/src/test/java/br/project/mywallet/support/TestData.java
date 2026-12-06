@@ -33,6 +33,7 @@ public final class TestData {
 
     public static br.project.mywallet.domain.model.RecurringTransaction recurring() {
         var rule = new br.project.mywallet.domain.model.RecurringTransaction();
+        rule.startIn(java.time.YearMonth.of(2026, 12));
         rule.setWallet(wallet());
         rule.setDescription("Streaming");
         rule.setAmount(new java.math.BigDecimal("40.00"));

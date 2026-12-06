@@ -14,6 +14,7 @@ public interface RecurringTransactionMapper {
     @Mapping(target = "creditCardUuid", source = "creditCard.uuid")
     RecurringTransactionDTO toDTO(RecurringTransaction entity);
 
+    @Mapping(target = "startMonth", ignore = true)
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "uuid", ignore = true)
     @Mapping(target = "wallet", ignore = true)
@@ -21,6 +22,7 @@ public interface RecurringTransactionMapper {
     @Mapping(target = "creditCard", ignore = true)
     RecurringTransaction toEntity(RecurringTransactionDTO dto);
 
+    @Mapping(target = "startMonth", ignore = true)
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "uuid", ignore = true)
     @Mapping(target = "wallet", ignore = true)

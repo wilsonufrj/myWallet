@@ -31,6 +31,7 @@ public abstract class SecurityIntegrationSupport {
 
     @DynamicPropertySource
     static void securityProperties(DynamicPropertyRegistry properties) {
+        properties.add("mywallet.projection.enabled", () -> "false");
         properties.add("security.auth.private-key", () -> KEY_DIRECTORY.resolve("private.pem").toUri().toString());
         properties.add("security.auth.public-key", () -> KEY_DIRECTORY.resolve("public.pem").toUri().toString());
         properties.add("security.auth.secure-cookies", () -> "false");

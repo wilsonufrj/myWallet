@@ -4,6 +4,8 @@ import br.project.mywallet.domain.enums.*;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.UUID;
 
 @Entity
@@ -51,6 +53,9 @@ public class RecurringTransaction {
     @Column(nullable = false)
     private boolean active = true;
 
+    @Column(name = "start_month", nullable = false, updatable = false)
+    private LocalDate startMonth;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "credit_card_id")
     @JsonIgnore
@@ -83,6 +88,21 @@ public class RecurringTransaction {
     public String getResponsiblePerson() { return responsiblePerson; }
     public void setResponsiblePerson(String responsiblePerson) { this.responsiblePerson = responsiblePerson; }
     public boolean isActive() { return active; }
+    public YearMonth getStartMonth() { return startMonth == null ? null : YearMonth.from(startMonth); }
+
+    public void startIn(YearMonth month) {
+        DomainValidation.required(month, "Start month");
+        WalletYear.validateYear(month.getYear());
+        if (startMonth != null && !getStartMonth().equals(month)) {
+            throw new IllegalArgumentException("Recurring transaction start month cannot be changed");
+        }
+        startMonth = month.atDay(1);
+    }
+
+    public boolean appliesTo(Month month) {
+        DomainValidation.required(startMonth, "Start month");
+        return !month.period().isBefore(getStartMonth());
+    }
     public boolean isIncome() { return category != null && category.isIncome(); }
     public void deactivate() { active = false; }
     @JsonIgnore
@@ -91,6 +111,7 @@ public class RecurringTransaction {
 
     public void validate() {
         DomainValidation.required(wallet, "Wallet");
+        DomainValidation.required(startMonth, "Start month");
         DomainValidation.text(description, "Description", 255);
         amount = DomainValidation.money(amount, "Amount");
         DomainValidation.required(category, "Category");
@@ -125,6 +146,10 @@ public class RecurringTransaction {
     public RecurringTransaction copyTo(Wallet targetWallet) { return copyTo(targetWallet, null); }
 
     public RecurringTransaction copyTo(Wallet targetWallet, CreditCard targetCard) {
+        return copyTo(targetWallet, targetCard, getStartMonth());
+    }
+
+    public RecurringTransaction copyTo(Wallet targetWallet, CreditCard targetCard, YearMonth creationMonth) {
         DomainValidation.required(targetWallet, "Target wallet");
         if (wallet.getUuid().equals(targetWallet.getUuid())) {
             throw new IllegalArgumentException("Target wallet must be different from the source wallet");
@@ -133,6 +158,7 @@ public class RecurringTransaction {
             throw new IllegalArgumentException("Only active recurring transactions can be cloned");
         }
         RecurringTransaction copy = new RecurringTransaction();
+        copy.startIn(creationMonth);
         copy.setWallet(targetWallet);
         copy.setDescription(description);
         copy.setAmount(amount);
@@ -161,6 +187,9 @@ public class RecurringTransaction {
         validate();
         if (!wallet.getUuid().equals(month.getWallet().getUuid())) {
             throw new IllegalArgumentException("Month must belong to the recurring transaction wallet");
+        }
+        if (!appliesTo(month)) {
+            throw new IllegalArgumentException("Month cannot precede recurring transaction registration");
         }
         var period = month.period();
         transaction.detachFromCreditCard();
