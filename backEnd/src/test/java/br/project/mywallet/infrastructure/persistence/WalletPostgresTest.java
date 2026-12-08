@@ -53,7 +53,7 @@ class WalletPostgresTest extends br.project.mywallet.support.SecurityIntegration
 
     @Test
     void fullFlow_ShouldUseUuidsWithoutExposingInternalIdsAndCascadeDeletion() throws Exception {
-        assertEquals(Set.of(br.project.mywallet.domain.model.WalletYear.class, Wallet.class, Month.class, Transaction.class, User.class, br.project.mywallet.domain.model.RefreshToken.class, br.project.mywallet.domain.model.Goal.class, br.project.mywallet.domain.model.RecurringTransaction.class, br.project.mywallet.domain.model.RecurringOccurrence.class, br.project.mywallet.domain.model.CreditCard.class, br.project.mywallet.domain.model.CreditCardInvoice.class), factory.getMetamodel().getEntities()
+        assertEquals(Set.of(br.project.mywallet.domain.model.WalletYear.class, Wallet.class, Month.class, Transaction.class, User.class, br.project.mywallet.domain.model.RefreshToken.class, br.project.mywallet.domain.model.Goal.class, br.project.mywallet.domain.model.RecurringTransaction.class, br.project.mywallet.domain.model.RecurringOccurrence.class, br.project.mywallet.domain.model.CreditCard.class, br.project.mywallet.domain.model.CreditCardInvoice.class, br.project.mywallet.domain.model.FinancialAnalysis.class), factory.getMetamodel().getEntities()
                 .stream().map(entity -> entity.getJavaType()).collect(Collectors.toSet()));
         UUID suppliedUuid = UUID.randomUUID();
         var wallet = mapper.readTree(mvc.perform(post("/api/wallet").contentType("application/json")

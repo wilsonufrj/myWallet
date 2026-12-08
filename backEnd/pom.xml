@@ -10,7 +10,7 @@
     </parent>
     <groupId>br.project</groupId>
     <artifactId>mywallet</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>1.0.0</version>
     <name>My Wallet</name>
     <description>Demo project for Spring Boot</description>
     <properties>
@@ -91,6 +91,24 @@
             <scope>provided</scope>
         </dependency>
     </dependencies>
+
+    <profiles>
+        <profile>
+            <id>container</id>
+            <build>
+                <resources>
+                    <resource>
+                        <directory>src/main/resources</directory>
+                        <excludes>
+                            <!-- Demo migrations create an admin/admin account. -->
+                            <exclude>db/migration/insert/**</exclude>
+                            <exclude>composer/**</exclude>
+                        </excludes>
+                    </resource>
+                </resources>
+            </build>
+        </profile>
+    </profiles>
 
     <build>
         <plugins>

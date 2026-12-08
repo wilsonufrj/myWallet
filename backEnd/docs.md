@@ -758,34 +758,41 @@ Exemplo de resposta:
   "receivedIncomeTotal": 5000.00,
   "debitExpenseTotal": 350.00,
   "creditExpenseTotal": 700.00,
-  "expenseTotal": 1050.00,
+  "expenseTotal": 1650.00,
   "investmentTotal": 600.00,
-  "availableBalance": 4650.00,
+  "availableBalance": 5050.00,
   "nextMonth": { "year": 2027, "month": 1, "projectedBalance": 3300.00 }
 }
 ```
 
 `incomeTotal` soma ganhos cadastrados; `receivedIncomeTotal` soma apenas os
-recebidos (`PAID`). `availableBalance` corresponde aos ganhos recebidos menos
-saídas pagas, incluindo investimentos e faturas quitadas. Pendências não
-reduzem esse saldo. Desfazer um pagamento reverte seu efeito.
+recebidos (`PAID`). Gastos e investimentos só entram nos totais com status
+`PAID`. Isso inclui compras pagas com crédito (`status=PAID`,
+`transactionType=CREDIT`), mesmo que a fatura ainda esteja pendente.
+Lançamentos `UNPAID` continuam presentes na listagem de transações do mês,
+com seu status explícito, mas não entram nas somas de gastos ou investimentos.
+Marcar como pago inclui o valor; desfazer o pagamento remove seu efeito.
 
-`debitExpenseTotal` e `creditExpenseTotal` incluem gastos pagos e pendentes;
-`expenseTotal` é a soma dos dois. `investmentTotal` inclui investimentos pagos
-e pendentes, apresentados separadamente dos gastos.
+`debitExpenseTotal` soma débitos pagos do mês e créditos pagos do mês anterior.
+`creditExpenseTotal` soma compras pagas com crédito no mês cadastrado.
+`investmentTotal` soma investimentos pagos; `expenseTotal` soma os três totais.
+`availableBalance` corresponde a `incomeTotal - debitExpenseTotal - investmentTotal`.
+Investimentos pagos reduzem o saldo da mesma forma que débitos pagos, uma única
+vez. Investimentos pendentes não reduzem o saldo. Créditos do próprio mês são
+reservados para o mês seguinte.
 
-Compras vinculadas a cartões entram pelo total da fatura no mês de seu
-`paymentDate`. O status `PAID` da compra não representa quitação da fatura.
-Somente faturas `PAID` reduzem o saldo disponível. A compra e o débito gerado
-para pagamento da fatura são excluídos das somas diretas, evitando duplicidade.
-Créditos legados sem cartão pertencem ao mês cadastrado na transação.
+O crédito é contabilizado como gasto no mês da compra e reservado como débito
+no mês imediatamente seguinte. Essa regra também vale para créditos legados
+sem cartão e para cada parcela. Transações geradas para pagamento de fatura
+são excluídas dessas somas para evitar duplicidade; a quitação da fatura não
+altera a contabilização da compra paga com crédito.
 
-`nextMonth.projectedBalance` soma todos os ganhos cadastrados no mês seguinte
-e desconta todos os compromissos daquele mês, incluindo investimentos e
-faturas abertas, fechadas ou pagas. A previsão não transfere sobras do mês
-atual nem replica receitas. Se o próximo mês ainda não existir, seus
-lançamentos são considerados vazios, mas faturas existentes continuam sendo
-contabilizadas. Saldos negativos são preservados. Não há alteração de esquema.
+`nextMonth.projectedBalance` soma os ganhos cadastrados no mês seguinte,
+desconta seus débitos e investimentos pagos e os créditos pagos do mês atual. A previsão não
+transfere sobras do mês atual nem replica receitas. Se o próximo mês ainda
+não existir, seus lançamentos são considerados vazios, mantendo a reserva
+dos créditos pagos do mês atual. Saldos negativos são preservados.
+Não há alteração de esquema ou de campos da resposta.
 
 ## Validação e limites
 
@@ -813,3 +820,120 @@ desta etapa.
 Orientações utilizadas: `.ia/agents/novas-features.md`, skill
 `.ia/skills/criar-entidades-controllers/SKILL.md` e `skill-creator` para atualizar
 as orientações.
+
+## Balanço anual e resumo financeiro
+
+Os novos endpoints exigem JWT Bearer e acesso à carteira do usuário atual:
+
+| Método e rota | Resultado |
+| --- | --- |
+| `GET /api/wallet-year/{uuid}/balance` | Balanço de um ano, com os 12 meses em ordem |
+| `GET /api/month/{uuid}/summary` | Planejado e realizado de um mês |
+| `POST /api/wallet-year/{uuid}/analysis` | Solicita ou reutiliza a análise de IA do ano |
+| `POST /api/month/{uuid}/analysis` | Solicita ou reutiliza a análise de IA do mês |
+
+UUID malformado retorna 400; recurso inexistente ou alheio retorna 404; sem
+Bearer, 401. Os POSTs de análise não recebem dados financeiros do cliente.
+
+Cada conjunto financeiro contém `grossIncome`, `expenses`, `investments` e
+`netIncome`, em BRL. `netIncome = grossIncome - expenses - investments`;
+`expenses` não inclui investimentos. Saldos negativos são preservados.
+
+O resumo mensal contém `monthUuid`, `year`, `month` (1–12), `completed`,
+`planned`, `actual`, `effective` e `categories`. `planned` soma todos os
+lançamentos cadastrados; `actual` soma somente `PAID`. `categories` associa
+cada categoria existente (ou `UNCLASSIFIED`) aos seus totais `planned` e `actual`.
+
+Um mês fica `completed` quando seu período é anterior ao mês atual em
+`America/Sao_Paulo`. `effective` usa `actual` para meses encerrados e `planned`
+para o mês atual e futuros. O encerramento não bloqueia edições: correções
+passadas são refletidas na próxima consulta, sem snapshots imutáveis.
+
+O balanço anual retorna `walletYearUuid`, `year`, `referenceMonth` (`YYYY-MM`),
+`months`, `planned`, `estimated` e `completedActual`. `planned` soma o planejado
+dos 12 meses; `estimated` soma seus valores efetivos; `completedActual` soma o
+realizado somente dos meses encerrados. Meses ausentes aparecem zerados,
+com `monthUuid=null`, sem criar registros durante a consulta.
+
+Compras e parcelas de crédito entram uma vez no mês cadastrado. Pagamentos
+gerados de faturas são excluídos para evitar duplicidade. A reserva do crédito
+no mês seguinte não é uma nova despesa deste resumo. O contrato anterior de
+`GET /api/month/{uuid}/balance` continua preservado, incluindo suas reservas de
+saldo; por isso seus totais não devem ser somados para construir o anual.
+As previsões usam os lançamentos existentes, inclusive recorrências e parcelas
+já projetadas; não extrapolam receitas ou despesas sem cadastro.
+
+## Contrato com o sistema externo de IA
+
+O MyWallet faz um POST para a URL completa configurada em `MYWALLET_AI_URL`.
+`MYWALLET_AI_TOKEN`, quando preenchido, é enviado como Bearer exclusivo do
+serviço externo. Essas variáveis existem somente no backend; o token de sessão
+do usuário nunca é encaminhado. Sem URL configurada, apenas a análise fica
+indisponível; os balanços continuam funcionando.
+
+Cabeçalhos: `Content-Type: application/json` e `Accept: application/json`.
+Contrato da entrada, versão 1:
+
+```typescript
+{
+  schemaVersion: 1;
+  scope: "YEAR" | "MONTH";
+  year: number;
+  month: number | null; // 1–12 para MONTH; null para YEAR
+  referenceMonth: string; // YYYY-MM, calendário de São Paulo
+  currency: "BRL";
+  language: "pt-BR";
+  months: Array<{
+    year: number;
+    month: number;
+    completed: boolean;
+    planned: FinancialTotals;
+    actual: FinancialTotals;
+    effective: FinancialTotals;
+    categories: Record<string, { planned: FinancialTotals; actual: FinancialTotals }>;
+  }>;
+}
+// FinancialTotals = { grossIncome: number; expenses: number;
+//                     investments: number; netIncome: number }
+```
+
+`months` contém os 12 meses do ano. Em `scope=MONTH`, `month` identifica o mês
+analisado e os demais meses permitem comparação. Somente agregados são
+enviados: não há UUIDs, nomes, descrições livres, responsáveis ou dados bancários.
+O sistema externo deve usar os números fornecidos para analisar gastos e
+sugerir ajustes de orçamento, distinguindo previsões de valores realizados.
+
+O serviço deve retornar HTTP 200 com JSON no formato:
+
+```json
+{
+  "summary": "Os gastos estão crescendo mais que as receitas.",
+  "alerts": [
+    { "severity": "WARNING", "message": "A previsão do próximo mês é negativa." }
+  ],
+  "recommendations": [
+    { "title": "Revisar assinaturas", "description": "Reavalie os serviços recorrentes antes do próximo mês." }
+  ]
+}
+```
+
+`summary` é obrigatório, não vazio, com até 8000 caracteres. `alerts` e
+`recommendations` são listas obrigatórias, podendo ser vazias, com até 20 itens
+cada. Severidades: `INFO`, `WARNING`, `CRITICAL`. Mensagens têm até 2000
+caracteres; títulos até 200 e descrições até 4000, todos não vazios.
+Respostas inválidas não são armazenadas. Conteúdo é exibido como texto no frontend.
+
+A resposta dos endpoints do MyWallet acrescenta `generatedAt` (instante UTC),
+`sourceFingerprint` (SHA-256 do contexto) e `cached` (booleano). O cache é
+persistido pela migração `V20__create_financial_analysis.sql`, limitado ao
+recurso autorizado. Contexto e versão iguais reutilizam a análise; alterações
+financeiras ou virada de mês invalidam a correspondência. Escritas concorrentes
+não duplicam registros; chamadas externas simultâneas ainda podem acontecer.
+A exclusão do mês/ano remove seus registros de análise por cascata.
+
+A chamada externa acontece fora da transação de banco. Limites: conexão de
+3 segundos e leitura de 30 segundos; frontend usa 40 segundos apenas para a
+análise. Falhas retornam `application/problem+json`: 503 para integração não
+configurada, conexão indisponível, HTTP 429 ou 5xx do serviço; 504 para timeout;
+502 para resposta inválida ou outros erros HTTP externos. O frontend mantém os
+indicadores financeiros disponíveis e oferece uma nova tentativa da análise.

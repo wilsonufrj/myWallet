@@ -30,3 +30,8 @@ security:
     refresh-ttl: ${JWT_REFRESH_TTL:7d}
     secure-cookies: ${AUTH_SECURE_COOKIES:true}
     allowed-origins: ${AUTH_ALLOWED_ORIGINS:http://localhost:3000}
+
+mywallet:
+  ai:
+    url: ${MYWALLET_AI_URL:}
+    token: ${MYWALLET_AI_TOKEN:}

@@ -73,6 +73,17 @@ test('validates short passwords and mismatched confirmation before calling the A
     expect(register).not.toHaveBeenCalled();
 });
 
+test.each(['a'.repeat(73), 'é'.repeat(37)])('rejects a password above 72 UTF-8 bytes before calling the API: %s', async password => {
+    renderRoutes('/cadastro');
+    fillValidRegistrationForm();
+    fireEvent.change(screen.getByLabelText('Senha'), { target: { value: password } });
+    fireEvent.change(screen.getByLabelText('Confirmar senha'), { target: { value: password } });
+    fireEvent.submit(screen.getByRole('button', { name: 'Cadastrar' }).closest('form')!);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('A senha deve ter entre 12 caracteres e 72 bytes.');
+    expect(register).not.toHaveBeenCalled();
+});
+
 test('submits registration, blocks duplicate submits, and redirects to login with success message', async () => {
     let complete!: (value: unknown) => void;
     (register as jest.Mock).mockImplementation(() => new Promise(resolve => { complete = resolve; }));

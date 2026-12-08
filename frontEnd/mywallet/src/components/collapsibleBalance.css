@@ -1,0 +1,20 @@
+.balance-panel { margin-bottom: 1.5rem; }
+.balance-panel-toggle { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.25rem 1.5rem; list-style: none; cursor: pointer; background: linear-gradient(130deg, #fafaff 0%, #fff 70%); }
+.balance-panel-toggle::-webkit-details-marker { display: none; }
+.balance-panel-toggle::marker { content: ''; }
+.balance-panel-toggle:hover { background: #f8f7ff; }
+.balance-panel-toggle:focus-visible { outline: 2px solid #6366f1; outline-offset: -4px; border-radius: 1rem; }
+.balance-panel-action { display: inline-flex; flex-shrink: 0; align-items: center; gap: .75rem; color: #5b50d8; font-size: .825rem; font-weight: 600; }
+.balance-panel-action .pi { font-size: .8rem; }
+.balance-panel-hide { display: none; }
+.balance-panel[open] > .balance-panel-toggle { border-bottom: 1px solid #efeff7; }
+.balance-panel[open] > .balance-panel-toggle .balance-panel-show { display: none; }
+.balance-panel[open] > .balance-panel-toggle .balance-panel-hide { display: inline; }
+.balance-panel[open] > .balance-panel-toggle .pi-chevron-down { transform: rotate(180deg); }
+.balance-panel-content { padding: 1.5rem; }
+
+@media (max-width: 640px) {
+    .balance-panel-toggle, .balance-panel-content { padding: 1rem; }
+    .balance-panel-action > span { display: none; }
+    .balance-panel[open] > .balance-panel-toggle .balance-panel-hide { display: none; }
+}

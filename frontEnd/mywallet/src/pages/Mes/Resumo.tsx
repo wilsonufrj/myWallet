@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { TabPanel, TabView } from "primereact/tabview";
 import { Button } from "primereact/button";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, apiErrorMessage } from "../../services/api";
 import { MonthBalance } from "../../domain/MonthBalance";
 import { Mes } from "../../domain/Mes";
@@ -11,6 +11,8 @@ import { carregarBalanco, carregarTransacoesMes } from "../Home/homeSlice";
 import { fetchCartoes } from "../Cartoes/cartoesSlice";
 import CartoesCreditoTab from "../../components/CartoesCreditoTab";
 import Balanco from "./Balanco";
+import FinancialDashboard from "../../components/FinancialDashboard";
+import CollapsibleBalance from "../../components/CollapsibleBalance";
 import Planilhas from "./Planilhas";
 import Rateio from "./Rateio";
 import "./resumo.css";
@@ -30,6 +32,8 @@ const MONTH_NAME_TO_NUMBER: Record<string, number> = {
     DECEMBER: 12, DEZEMBRO: 12,
 };
 
+const TAB_KEYS = ['balanco', 'planilhas', 'rateio', 'cartoes'];
+
 function monthNameToNumber(name?: string): number {
     if (!name) return new Date().getMonth() + 1;
     const normalized = name
@@ -44,6 +48,8 @@ const Resumo: React.FC = () => {
     const navigate = useNavigate();
     const dispatch = useAppDispatch();
     const { id } = useParams<{ id: string }>();
+    const [searchParams, setSearchParams] = useSearchParams();
+    const activeTabIndex = Math.max(0, TAB_KEYS.indexOf(searchParams.get('aba') || 'balanco'));
     const [dados, setDados] = useState<Mes | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [refreshVersion, setRefreshVersion] = useState(0);
@@ -160,8 +166,15 @@ const Resumo: React.FC = () => {
                 )}
             </header>
 
-            <TabView className="resumo-tabs">
+            <TabView className="resumo-tabs" scrollable activeIndex={activeTabIndex} onTabChange={event => {
+                const nextParams = new URLSearchParams(searchParams);
+                nextParams.set('aba', TAB_KEYS[event.index]);
+                setSearchParams(nextParams, { replace: true });
+            }}>
                 <TabPanel header="Balanço" leftIcon="pi pi-calculator">
+                    <CollapsibleBalance key={dados.uuid} title="Planejado e análise de IA" openLabel="Abrir" closeLabel="Fechar">
+                        <FinancialDashboard key={dados.uuid} scope="month" uuid={dados.uuid} refreshVersion={refreshVersion} />
+                    </CollapsibleBalance>
                     {balanceLoading ? <p role="status">Atualizando balanço...</p> : balanceError ? (
                         <div>
                             <p role="alert" className="resumo-error">{balanceError}</p>

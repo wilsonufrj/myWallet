@@ -8,11 +8,13 @@ import java.math.BigDecimal;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MonthBalanceTest {
     @Test
-    void calculate_ShouldSumDebitCreditAndInvestmentAndSubtractOnlyDebitFromIncome() {
+    void calculate_ShouldSumOnlyPaidExpensesAndInvestmentsAndSubtractDebitAndInvestmentFromIncome() {
         var month = TestData.month();
         transaction(month, "5000.00", true, TransactionType.DEBIT, Status.PAID);
         var salary = transaction(month, "1000.00", true, TransactionType.DEBIT, Status.UNPAID);
@@ -23,11 +25,11 @@ class MonthBalanceTest {
         var result = MonthBalance.calculate(null, month, null);
         assertEquals(money("6000.00"), result.incomeTotal());
         assertEquals(money("5000.00"), result.receivedIncomeTotal());
-        assertEquals(money("350.00"), result.debitExpenseTotal());
+        assertEquals(money("0.00"), result.debitExpenseTotal());
         assertEquals(money("100.00"), result.creditExpenseTotal());
-        assertEquals(money("1050.00"), result.expenseTotal());
-        assertEquals(money("600.00"), result.investmentTotal());
-        assertEquals(money("5650.00"), result.availableBalance());
+        assertEquals(money("100.00"), result.expenseTotal());
+        assertEquals(money("0.00"), result.investmentTotal());
+        assertEquals(money("6000.00"), result.availableBalance());
         assertEquals(money("-100.00"), result.nextMonth().projectedBalance());
 
         debit.setStatus(Status.PAID);
@@ -36,8 +38,51 @@ class MonthBalanceTest {
         salary.setStatus(Status.PAID);
         var paid = MonthBalance.calculate(null, month, null);
         assertEquals(money("6000.00"), paid.receivedIncomeTotal());
-        assertEquals(result.availableBalance(), paid.availableBalance());
-        assertEquals(result.expenseTotal(), paid.expenseTotal());
+        assertEquals(money("350.00"), paid.debitExpenseTotal());
+        assertEquals(money("0.00"), paid.creditExpenseTotal());
+        assertEquals(money("600.00"), paid.investmentTotal());
+        assertEquals(money("5050.00"), paid.availableBalance());
+        assertEquals(money("950.00"), paid.expenseTotal());
+        assertEquals(money("0.00"), paid.nextMonth().projectedBalance());
+    }
+
+    @ParameterizedTest
+    @EnumSource(TransactionType.class)
+    void calculate_WhenExpenseIsPaidAndReverted_ShouldUpdateTotalsAndKeepTransaction(TransactionType type) {
+        var month = TestData.month();
+        var expense = transaction(month, "120.00", false, type, Status.UNPAID);
+        var unpaid = MonthBalance.calculate(null, month, null);
+        assertEquals(money("0.00"), unpaid.expenseTotal());
+        assertEquals(money("0.00"), unpaid.investmentTotal());
+
+        expense.setStatus(Status.PAID);
+        var paid = MonthBalance.calculate(null, month, null);
+        assertEquals(money("120.00"), paid.expenseTotal());
+        assertEquals(money(type == TransactionType.DEBIT ? "120.00" : "0.00"), paid.debitExpenseTotal());
+        assertEquals(money(type == TransactionType.CREDIT ? "120.00" : "0.00"), paid.creditExpenseTotal());
+        assertEquals(money(type == TransactionType.INVESTMENT ? "120.00" : "0.00"), paid.investmentTotal());
+        assertEquals(money(type == TransactionType.CREDIT ? "0.00" : "-120.00"), paid.availableBalance());
+
+        expense.setStatus(Status.UNPAID);
+        assertEquals(unpaid, MonthBalance.calculate(null, month, null));
+        assertEquals(java.util.List.of(expense), month.getTransactions());
+        assertEquals(Status.UNPAID, expense.getStatus());
+    }
+
+    @Test
+    void calculate_WhenPreviousCreditIsUnpaid_ShouldNotCarryItIntoCurrentDebit() {
+        var previous = TestData.month();
+        var current = following(previous);
+        var credit = transaction(previous, "125.10", false, TransactionType.CREDIT, Status.UNPAID);
+        transaction(current, "1000.00", true, TransactionType.DEBIT, Status.PAID);
+        assertEquals(money("0.00"), MonthBalance.calculate(previous, current, null).debitExpenseTotal());
+        assertEquals(money("1000.00"), MonthBalance.calculate(previous, current, null).availableBalance());
+
+        credit.setStatus(Status.PAID);
+        assertEquals(money("125.10"), MonthBalance.calculate(previous, current, null).debitExpenseTotal());
+        assertEquals(money("874.90"), MonthBalance.calculate(previous, current, null).availableBalance());
+        credit.setStatus(Status.UNPAID);
+        assertEquals(money("1000.00"), MonthBalance.calculate(previous, current, null).availableBalance());
     }
 
     @Test
@@ -47,7 +92,7 @@ class MonthBalanceTest {
         var february = following(january);
         transaction(december, "5000.00", true, TransactionType.DEBIT, Status.UNPAID);
         transaction(january, "4000.00", true, TransactionType.DEBIT, Status.UNPAID);
-        transaction(january, "50.00", false, TransactionType.DEBIT, Status.UNPAID);
+        transaction(january, "50.00", false, TransactionType.DEBIT, Status.PAID);
         var invoice = purchaseWithInvoice(december, "700.00", february.period());
         var payment = transaction(february, "700.00", false, TransactionType.DEBIT, Status.UNPAID);
         invoice.attachPayment(payment);
@@ -102,17 +147,21 @@ class MonthBalanceTest {
     }
 
     @Test
-    void calculate_WhenNextMonthHasInvestmentsAndNewCredit_ShouldOnlySubtractItsDebitAndCurrentCredit() {
+    void calculate_WhenNextMonthHasInvestmentsAndNewCredit_ShouldSubtractPaidInvestmentAndCurrentCredit() {
         var month = TestData.month();
         transaction(month, "9000.00", true, TransactionType.DEBIT, Status.PAID);
         transaction(month, "80.00", false, TransactionType.CREDIT, Status.PAID);
         var next = following(month);
         transaction(next, "1000.10", true, TransactionType.DEBIT, Status.UNPAID);
         transaction(next, "300.00", false, TransactionType.DEBIT, Status.UNPAID);
-        transaction(next, "100.10", false, TransactionType.INVESTMENT, Status.PAID);
+        var investment = transaction(next, "100.10", false, TransactionType.INVESTMENT, Status.PAID);
         transaction(next, "50.00", false, TransactionType.CREDIT, Status.PAID);
-        assertEquals(money("620.10"), MonthBalance.calculate(null, month, next).nextMonth().projectedBalance());
-        assertEquals(money("620.10"), MonthBalance.calculate(month, next, null).availableBalance());
+        assertEquals(money("820.00"), MonthBalance.calculate(null, month, next).nextMonth().projectedBalance());
+        assertEquals(money("820.00"), MonthBalance.calculate(month, next, null).availableBalance());
+
+        investment.setStatus(Status.UNPAID);
+        assertEquals(money("920.10"), MonthBalance.calculate(null, month, next).nextMonth().projectedBalance());
+        assertEquals(money("920.10"), MonthBalance.calculate(month, next, null).availableBalance());
     }
 
     @Test

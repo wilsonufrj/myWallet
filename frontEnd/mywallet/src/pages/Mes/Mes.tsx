@@ -11,6 +11,8 @@ import { Mes as MesDomain } from '../../domain/Mes';
 import { Carteira } from '../../domain/Carteira';
 import ConfirmDeleteDialog from '../../components/ConfirmDeleteDialog';
 import CartoesCreditoTab from '../../components/CartoesCreditoTab';
+import FinancialDashboard from '../../components/FinancialDashboard';
+import CollapsibleBalance from '../../components/CollapsibleBalance';
 import './mes.css';
 import './resumo.css';
 
@@ -35,13 +37,16 @@ const Mes: React.FC = () => {
     const carteira = useAppSelector(state => state.carteira.carteiras.find(wallet => wallet.uuid === id));
     const meses = carteira?.months || [];
     const currentYear = new Date().getFullYear();
-    const years = Array.from(new Set(meses.map(month => month.year))).sort((a, b) => b - a);
+    const years = Array.from(new Set([...meses.map(month => month.year), ...(carteira?.years || []).map(year => year.year)])).sort((a, b) => b - a);
     const requestedYear = Number(searchParams.get('ano'));
     const selectedYear = years.includes(requestedYear) ? requestedYear
         : years.includes(currentYear) ? currentYear : years[0] || currentYear;
     const visibleMonths = meses.filter(month => month.year === selectedYear).sort((a, b) =>
         monthPosition(a.name) - monthPosition(b.name) || a.name.localeCompare(b.name, 'pt-BR')
     );
+    const selectedYearUuid = carteira?.years?.find(year => year.year === selectedYear)?.uuid
+        || visibleMonths.find(month => month.walletYearUuid)?.walletYearUuid;
+    const [financialVersion, setFinancialVersion] = useState(0);
     const [nomeMes, setNomeMes] = useState('');
     const [anoMes, setAnoMes] = useState(String(currentYear));
     const validYear = /^\d{1,4}$/.test(anoMes) && Number(anoMes) >= 1;
@@ -53,7 +58,7 @@ const Mes: React.FC = () => {
     const reloadWallet = useCallback(() => {
         if (!id) return;
         api.get<Carteira>(`/api/wallet/${id}`)
-            .then(response => { dispatch(atualizarCarteira(response.data)); })
+            .then(response => { dispatch(atualizarCarteira(response.data)); setFinancialVersion(value => value + 1); })
             .catch(() => { /* keep existing state on background refresh failure */ });
     }, [id, dispatch]);
 
@@ -90,6 +95,7 @@ const Mes: React.FC = () => {
                 wallet: { uuid: id },
             });
             dispatch(adicionarMes({ walletUuid: id, month: data }));
+            setFinancialVersion(value => value + 1);
             setSearchParams({ ano: String(data.year) });
             setDialog(false);
             setNomeMes('');
@@ -107,6 +113,7 @@ const Mes: React.FC = () => {
         try {
             await api.delete(`/api/month/${monthUuid}`);
             dispatch(removerMes({ walletUuid: id, monthUuid }));
+            setFinancialVersion(value => value + 1);
         } catch (error) {
             setError(apiErrorMessage(error, 'Não foi possível excluir o mês.'));
         } finally {
@@ -134,7 +141,7 @@ const Mes: React.FC = () => {
                     <p>Suas finanças, um mês de cada vez.</p>
                 </div>
             </header>
-            <TabView className="resumo-tabs">
+            <TabView className="resumo-tabs" scrollable>
                 <TabPanel header="Meses" leftIcon="pi pi-calendar">
                     <div className="month-toolbar">
                         <div>
@@ -157,31 +164,36 @@ const Mes: React.FC = () => {
                             {year}
                         </button>)}
                     </div>}
-                    <div id="month-year-content" className="month-grid" role="region" aria-label={`Meses de ${selectedYear}`} aria-busy={loading}>
-                        {visibleMonths.map(month => {
-                            const transactionCount = month.transactions?.length || 0;
-                            return (
-                                <article className="month-card" key={month.uuid} aria-labelledby={`month-title-${month.uuid}`}>
-                                    <div className="month-card-body">
-                                        <span className="month-card-icon"><i className="pi pi-calendar" aria-hidden="true" /></span>
-                                        <div className="month-card-details">
-                                            <h3 id={`month-title-${month.uuid}`} className="month-card-name">{month.name}</h3>
-                                            <p className="month-card-meta"><i className="pi pi-list" aria-hidden="true" />
-                                                {transactionCount === 0 ? 'Nenhum lançamento' : `${transactionCount} ${transactionCount === 1 ? 'lançamento' : 'lançamentos'}`}
-                                            </p>
+                    <div id="month-year-content">
+                        {selectedYearUuid && <CollapsibleBalance key={selectedYearUuid} title={`Balanço do ano ${selectedYear}`}>
+                            <FinancialDashboard scope="year" uuid={selectedYearUuid} refreshVersion={financialVersion} />
+                        </CollapsibleBalance>}
+                        <div className="month-grid" role="region" aria-label={`Meses de ${selectedYear}`} aria-busy={loading}>
+                            {visibleMonths.map(month => {
+                                const transactionCount = month.transactions?.length || 0;
+                                return (
+                                    <article className="month-card" key={month.uuid} aria-labelledby={`month-title-${month.uuid}`}>
+                                        <div className="month-card-body">
+                                            <span className="month-card-icon"><i className="pi pi-calendar" aria-hidden="true" /></span>
+                                            <div className="month-card-details">
+                                                <h3 id={`month-title-${month.uuid}`} className="month-card-name">{month.name}</h3>
+                                                <p className="month-card-meta"><i className="pi pi-list" aria-hidden="true" />
+                                                    {transactionCount === 0 ? 'Nenhum lançamento' : `${transactionCount} ${transactionCount === 1 ? 'lançamento' : 'lançamentos'}`}
+                                                </p>
+                                            </div>
                                         </div>
-                                    </div>
-                                    <div className="month-card-footer">
-                                        <Link className="month-access" to={`/resumo/${month.uuid}`} aria-label={`Acessar ${month.name} ${month.year}`}>
-                                            Acessar mês <i className="pi pi-arrow-right" aria-hidden="true" />
-                                        </Link>
-                                        <Button icon="pi pi-trash" text rounded severity="danger" className="month-delete-button"
-                                            aria-label={`Excluir ${month.name} ${month.year}`} disabled={loading}
-                                            onClick={() => setMonthToDelete(month)} />
-                                    </div>
-                                </article>
-                            );
-                        })}
+                                        <div className="month-card-footer">
+                                            <Link className="month-access" to={`/resumo/${month.uuid}`} aria-label={`Acessar ${month.name} ${month.year}`}>
+                                                Acessar mês <i className="pi pi-arrow-right" aria-hidden="true" />
+                                            </Link>
+                                            <Button icon="pi pi-trash" text rounded severity="danger" className="month-delete-button"
+                                                aria-label={`Excluir ${month.name} ${month.year}`} disabled={loading}
+                                                onClick={() => setMonthToDelete(month)} />
+                                        </div>
+                                    </article>
+                                );
+                            })}
+                        </div>
                     </div>
                     {!loading && !error && meses.length === 0 && <div className="month-empty">
                         <span className="month-empty-icon"><i className="pi pi-calendar" aria-hidden="true" /></span>

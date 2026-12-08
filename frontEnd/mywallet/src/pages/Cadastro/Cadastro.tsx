@@ -61,8 +61,8 @@ const Cadastro: React.FC = () => {
             return 'A data de nascimento não pode ser no futuro.';
         }
         const passwordLength = Array.from(password).length;
-        if (passwordLength < 6) {
-            return 'A senha deve ter entre 12 caracteres';
+        if (passwordLength < 12 || utf8ByteLength(password) > 72) {
+            return 'A senha deve ter entre 12 caracteres e 72 bytes.';
         }
         if (password !== confirmPassword) {
             return 'As senhas não coincidem.';

@@ -1,0 +1,9 @@
+*
+!pom.xml
+!src/
+!src/**
+src/test/
+src/main/resources/composer/
+**/*.pem
+**/*.key
+**/application-local.*

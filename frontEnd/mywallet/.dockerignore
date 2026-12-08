@@ -1,1 +1,8 @@
-node_module
+node_modules
+build
+coverage
+.git
+.env
+.env.*
+*.log
+docs

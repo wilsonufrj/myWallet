@@ -772,3 +772,10 @@
     color: #334155;
     font-weight: 600;
 }
+
+
+.balance-overview { gap: 1.25rem; }
+.balance-section-heading h2 { margin: 0; color: #252943; font-size: 1.125rem; font-weight: 600; }
+.balance-section-heading p { margin: .35rem 0 0; color: #72768c; font-size: .825rem; }
+.balance-metrics .resumo-kpi-card { min-width: 0; }
+.balance-metrics .resumo-kpi-value { overflow-wrap: anywhere; }

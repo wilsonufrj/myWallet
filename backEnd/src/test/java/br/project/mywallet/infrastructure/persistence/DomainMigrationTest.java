@@ -153,7 +153,8 @@ class DomainMigrationTest {
         flyway.migrate();
         try (var statement = connection.createStatement()) {
             try (var rows = statement.executeQuery("SELECT count(*) FROM month m JOIN wallet_year y "
-                    + "ON y.id=m.wallet_year_id AND y.wallet_id=m.wallet_id AND y.year=m.year WHERE m.year=2027")) {
+                    + "ON y.id=m.wallet_year_id AND y.wallet_id=m.wallet_id AND y.year=m.year WHERE m.year=2027 "
+                    + "AND m.wallet_id IN (SELECT id FROM wallet WHERE name='Personal')")) {
                 assertTrue(rows.next());
                 assertEquals(24, rows.getInt(1));
             }
@@ -176,11 +177,15 @@ class DomainMigrationTest {
         flyway.migrate();
         try (var statement = connection.createStatement()) {
             statement.executeUpdate("INSERT INTO recurring_transaction(wallet_id,description,amount,category,day_of_month,bank,payment_method,transaction_type,responsible_person) "
-                    + "SELECT DISTINCT wallet_id,'Internet',100,'FIXED_EXPENSE',10,'ITAU','PIX','DEBIT','Ana' FROM month WHERE year=2027");
+                    + "SELECT id,'Internet',100,'FIXED_EXPENSE',10,'ITAU','PIX','DEBIT','Ana' FROM wallet WHERE name='Personal'");
             statement.executeUpdate("INSERT INTO recurring_occurrence(recurring_transaction_id,month_id,state) "
-                    + "SELECT r.id,m.id,'SKIPPED' FROM recurring_transaction r JOIN month m ON m.wallet_id=r.wallet_id WHERE m.year=2027 AND m.name='JANUARY'");
+                    + "SELECT r.id,m.id,'SKIPPED' FROM recurring_transaction r JOIN month m ON m.wallet_id=r.wallet_id "
+                    + "WHERE r.description='Internet' AND m.year=2027 AND m.name='JANUARY'");
             for (String table : new String[]{"recurring_transaction", "recurring_occurrence"}) {
-                try (var rows = statement.executeQuery("SELECT count(*),count(uuid),count(DISTINCT uuid) FROM " + table)) {
+                // Demo projections may include 2027; count only this test's fixtures.
+                String filter = table.equals("recurring_transaction") ? "description='Internet'"
+                        : "recurring_transaction_id IN (SELECT id FROM recurring_transaction WHERE description='Internet')";
+                try (var rows = statement.executeQuery("SELECT count(*),count(uuid),count(DISTINCT uuid) FROM " + table + " WHERE " + filter)) {
                     assertTrue(rows.next());
                     assertEquals(2, rows.getInt(1));
                     assertEquals(2, rows.getInt(2));

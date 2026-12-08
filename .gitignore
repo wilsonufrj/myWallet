@@ -32,3 +32,10 @@ build/
 ### VS Code ###
 .vscode/
 backEnd/nbactions.xml
+
+# Configurações e chaves de deploy
+.env
+.env.*
+!.env.example
+!.env.*.example
+.secrets/

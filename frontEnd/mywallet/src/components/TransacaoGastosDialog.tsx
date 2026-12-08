@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { Sidebar } from "primereact/sidebar";
 import { InputTextarea } from "primereact/inputtextarea";
 import { InputText } from "primereact/inputtext";
@@ -333,7 +334,7 @@ const TransacaoGastosDialog: React.FC<IPropsTransacaoGastosDialog> = ({
                         </div>
                     )}
 
-                    {tipoGasto === 'Crédito' && cardOptions.length > 0 && (
+                    {tipoGasto === 'Crédito' && (
                         <div className="transaction-field">
                             <label htmlFor="gasto-cartao" className="transaction-field-label">
                                 Cartão de crédito
@@ -345,20 +346,32 @@ const TransacaoGastosDialog: React.FC<IPropsTransacaoGastosDialog> = ({
                                 options={cardOptions}
                                 optionLabel="name"
                                 optionValue="code"
-                                placeholder="Associar a um cartão existente (opcional)"
+                                placeholder="Selecione um cartão de crédito"
+                                emptyMessage="Nenhum cartão cadastrado"
                                 showClear
-                                disabled={saving}
+                                disabled={saving || cardOptions.length === 0}
+                                aria-describedby="gasto-cartao-hint"
                             />
+                            <small id="gasto-cartao-hint" className="cc-field-hint" role={cardOptions.length === 0 ? 'status' : undefined}>
+                                {cardOptions.length === 0
+                                    ? <>
+                                        Nenhum cartão de crédito cadastrado.{' '}
+                                        {monthUuid && <Link to={`/resumo/${monthUuid}?aba=cartoes`} onClick={hideDialog}>
+                                            Cadastrar cartão de crédito
+                                        </Link>}
+                                    </>
+                                    : 'Selecione o cartão usado na compra. O banco será preenchido automaticamente.'}
+                            </small>
                         </div>
                     )}
 
                     <div className="transaction-form-row">
                         <div className="transaction-field">
                             <label htmlFor="gasto-banco" className="transaction-field-label">
-                                Banco / Cartão
+                                Banco
                             </label>
                             <Dropdown
-                                disabled={saving}
+                                disabled={saving || Boolean(creditCardUuid)}
                                 inputId="gasto-banco"
                                 value={banco}
                                 onChange={(e) => setBanco(e.value)}

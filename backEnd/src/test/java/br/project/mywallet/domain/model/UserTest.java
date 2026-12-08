@@ -8,6 +8,22 @@ import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 class UserTest {
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"short", "elevenchars", "12345678901"})
+    void validatePassword_WhenBelowMinimum_ShouldReject(String password) {
+        assertThrows(IllegalArgumentException.class, () -> User.validatePassword(password));
+    }
+
+    @Test
+    void validatePassword_WhenExceedingBcryptByteLimit_ShouldRejectWithoutTruncation() {
+        assertThrows(IllegalArgumentException.class, () -> User.validatePassword("a".repeat(73)));
+        assertThrows(IllegalArgumentException.class, () -> User.validatePassword("é".repeat(37)));
+        assertDoesNotThrow(() -> User.validatePassword("a".repeat(12)));
+        assertDoesNotThrow(() -> User.validatePassword("a".repeat(72)));
+        assertDoesNotThrow(() -> User.validatePassword("é".repeat(36)));
+    }
+
     @Test
     void validate_WithValidProfile_ShouldNormalizeEmailAndAllowMissingBirthDate() {
         User user = new User(null, "Ana", " ANA@Example.COM ", null);

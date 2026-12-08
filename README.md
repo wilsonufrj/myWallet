@@ -2,6 +2,22 @@
 
 **Minha Carteira** é uma aplicação web para organização financeira individual e compartilhada.
 
+## Docker, deploy e versões
+
+O [guia de deploy](deploy/README.md) descreve os ambientes isolados de produção
+e desenvolvimento, a publicação das imagens no GHCR e as tags independentes
+`backend/v1.0.0` e `frontend/v1.0.0`.
+
+Para iniciar o ambiente de desenvolvimento em containers:
+
+```sh
+bash scripts/init-env.sh dev
+docker compose --env-file .env.dev -f compose.dev.yaml up -d --build --wait
+```
+
+Acesse http://localhost:3000. O banco de desenvolvimento tem volume próprio;
+o deploy de produção usa `compose.yaml`, outro banco e HTTPS.
+
 ## 📌 Requisitos
 
 Antes de começar, certifique-se de ter os seguintes softwares instalados:

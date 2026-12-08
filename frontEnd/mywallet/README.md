@@ -14,6 +14,10 @@ As rotas de carteiras e meses usam `/api/wallet` e `/api/month`, UUIDs e os camp
 
 Validação: `npx tsc --noEmit`, `CI=true npm test -- --watchAll=false --runInBand` e `npm run build`. Os testes automatizados simulam as respostas HTTP; a integração com cookies/CORS deve ser validada também com a API em execução.
 
+O [diagnóstico da CR-031](docs/CR-031-balanco-mensal.md) descreve o erro de contabilização dos gastos no endpoint de balanço mensal, a correção necessária no backend e a validação da sincronização no frontend.
+
+No balanço mensal, gastos e investimentos contam somente quando pagos, incluindo compras pagas com crédito. Investimentos pagos reduzem “Sobrou para o mês” e a previsão do mês seguinte quando pertencem àquele mês. Os cartões usam os totais retornados pela API, sem descontar investimentos novamente no frontend. O gráfico diário também considera apenas pagamentos; lançamentos pendentes continuam visíveis em Planilhas e Rateio.
+
 ## Getting Started with Create React App
 
 This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
@@ -60,3 +64,25 @@ You don’t have to ever use `eject`. The curated feature set is suitable for sm
 You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
 
 To learn React, check out the [React documentation](https://reactjs.org/).
+
+
+### Balanço anual e análise da IA
+
+A tela de meses por ano apresenta a estimativa atualizada e o realizado dos
+meses encerrados, com ganhos brutos, gastos, investimentos e ganho líquido.
+O gráfico traz os 12 meses e uma tabela acessível. A estimativa usa realizado
+nos meses anteriores e planejado no mês atual e futuros, pelo calendário de
+São Paulo. Ganho líquido desconta gastos e investimentos; cartão entra uma
+vez, no mês da compra/parcela. A tela mensal mantém seus indicadores anteriores
+e acrescenta o comparativo planejado/realizado.
+
+O painel de IA solicita automaticamente análise ao backend, que reutiliza o
+cache quando o contexto não mudou. Retorno à página, alterações financeiras e
+virada de mês atualizam os dados. Falhas da IA não impedem o balanço e permitem
+nova tentativa. Textos do serviço são renderizados sem HTML.
+
+Configurar no **backend** `MYWALLET_AI_URL` com a URL completa do POST do serviço
+externo e, se necessário, `MYWALLET_AI_TOKEN` com a credencial desse serviço.
+Nenhuma chave de IA pertence às variáveis `REACT_APP_*`. O contrato JSON,
+endpoints e a migração V20 estão documentados em `../../backEnd/docs.md`.
+Sem serviço externo configurado, o painel informa indisponibilidade.

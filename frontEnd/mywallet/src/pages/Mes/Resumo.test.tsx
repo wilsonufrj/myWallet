@@ -12,6 +12,8 @@ import { api } from '../../services/api';
 import Resumo from './Resumo';
 import { Transacao } from '../../domain/Transacao';
 
+jest.mock('../../components/FinancialDashboard', () => () => null);
+
 jest.mock('primereact/chart', () => ({
     Chart: () => <div data-testid="mock-chart" />,
 }));
@@ -333,6 +335,83 @@ describe('Resumo (Balanço, Planilhas e Rateio)', () => {
         expect(api.delete).toHaveBeenCalledWith('/api/transaction/tx-2');
     });
 
+    it('leva o usuário sem cartões do cadastro de gasto no crédito até o cadastro de cartão', async () => {
+        renderResumo();
+        await screen.findByRole('heading', { name: 'Janeiro' });
+        fireEvent.click(screen.getByRole('tab', { name: /Planilhas/i }));
+        fireEvent.click(screen.getAllByRole('button', { name: 'Novo gasto' })[0]);
+        const expenseSidebar = await screen.findByRole('complementary', { name: 'Novo gasto' });
+        fireEvent.click(within(expenseSidebar).getByText('Débito', { selector: 'span' }));
+        fireEvent.click(await screen.findByText('Crédito', { selector: 'span' }));
+        expect(within(expenseSidebar).getByRole('status')).toHaveTextContent('Nenhum cartão de crédito cadastrado.');
+        fireEvent.click(within(expenseSidebar).getByRole('link', { name: 'Cadastrar cartão de crédito' }));
+
+        expect(screen.getByRole('tab', { name: /Cartões de crédito/i })).toHaveAttribute('aria-selected', 'true');
+        await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Novo gasto' })).not.toBeInTheDocument());
+        const newCardButton = await screen.findByRole('button', { name: 'Novo cartão' });
+        await waitFor(() => expect(newCardButton).toBeEnabled());
+        fireEvent.click(newCardButton);
+        const cardSidebar = await screen.findByRole('complementary', { name: 'Novo cartão de crédito' });
+        expect(within(cardSidebar).getByRole('button', { name: 'Cadastrar cartão' })).toBeInTheDocument();
+        expect(api.get).toHaveBeenCalledWith('/api/credit-card', { params: { walletUuid: 'wallet-1' } });
+        expect(api.post).not.toHaveBeenCalled();
+    });
+
+    it('permite selecionar o cartão em Novo gasto do tipo Crédito nas Planilhas e salva o vínculo', async () => {
+        const card = {
+            uuid: 'card-nu', name: 'Nubank Principal', bank: 'NUBANK',
+            paymentDay: 10, closingDaysBeforePayment: 7,
+            creditLimit: 5000, usedLimit: 0, availableLimit: 5000,
+            wallet: { uuid: 'wallet-1' },
+        };
+        let transactions: Transacao[] = [];
+        (api.get as jest.Mock).mockImplementation((url: string) => Promise.resolve({
+            data: url.endsWith('/balance') ? testBalance
+                : url === '/api/month/month-1' ? {
+                    uuid: 'month-1', name: 'Janeiro', year: 2026,
+                    wallet: { uuid: 'wallet-1' }, transactions,
+                } : url === '/api/credit-card' ? [card] : [],
+        }));
+        (api.post as jest.Mock).mockImplementation((_url: string, payload: any) => {
+            const saved = { ...payload, uuid: 'tx-card' };
+            transactions = [saved];
+            return Promise.resolve({ data: saved });
+        });
+
+        const { store } = renderResumo();
+        await screen.findByRole('heading', { name: 'Janeiro' });
+        fireEvent.click(screen.getByRole('tab', { name: /Planilhas/i }));
+        fireEvent.click(screen.getAllByRole('button', { name: 'Novo gasto' })[0]);
+        const sidebar = await screen.findByRole('complementary', { name: 'Novo gasto' });
+
+        expect(within(sidebar).queryByLabelText('Cartão de crédito')).not.toBeInTheDocument();
+        fireEvent.click(within(sidebar).getByText('Débito', { selector: 'span' }));
+        fireEvent.click(await screen.findByText('Crédito', { selector: 'span' }));
+        expect(within(sidebar).getByLabelText('Cartão de crédito')).toBeInTheDocument();
+        fireEvent.click(within(sidebar).getByText('Selecione um cartão de crédito', { selector: 'span' }));
+        fireEvent.click(await screen.findByText('Nubank Principal (Nubank)'));
+        expect(within(sidebar).getByText('Crédito', { selector: 'span' })).toBeInTheDocument();
+        expect(within(sidebar).getByLabelText('Banco')).toBeDisabled();
+        expect(within(sidebar).getByLabelText('Status')).toBeDisabled();
+        expect(within(sidebar).getByLabelText('Parcelas')).toHaveValue('1');
+
+        fireEvent.change(within(sidebar).getByLabelText(/Responsável/), { target: { value: 'Wilson' } });
+        fireEvent.change(within(sidebar).getByLabelText(/Descrição/), { target: { value: 'Compra no cartão' } });
+        const amount = within(sidebar).getByLabelText(/Valor/);
+        fireEvent.focus(amount);
+        fireEvent.change(amount, { target: { value: '150' } });
+        fireEvent.blur(amount);
+        fireEvent.click(within(sidebar).getByRole('button', { name: 'Salvar gasto' }));
+
+        await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/transaction', expect.objectContaining({
+            creditCardUuid: 'card-nu', bank: 'NUBANK', transactionType: 'CREDIT',
+            paymentMethod: 'CARD', status: 'PAID', installments: 1,
+            amount: 150, month: { uuid: 'month-1' },
+        })));
+        await waitFor(() => expect(store.getState().home.planilhas.gastos[0]?.creditCardUuid).toBe('card-nu'));
+        expect(await screen.findByText('Nubank Principal', { selector: '.cc-card-badge' })).toBeInTheDocument();
+    });
+
     it('allows associating an existing credit expense in Planilhas to a registered credit card', async () => {
         (api.get as jest.Mock).mockImplementation((url: string) => {
             if (url.endsWith('/balance')) return Promise.resolve({ data: testBalance });
@@ -409,7 +488,7 @@ describe('Resumo (Balanço, Planilhas e Rateio)', () => {
         const sidebar = await screen.findByRole('complementary', { name: 'Editar gasto' });
 
         // Select the credit card in the PrimeReact dropdown
-        const cardDropdown = within(sidebar).getAllByText('Associar a um cartão existente (opcional)').find(
+        const cardDropdown = within(sidebar).getAllByText('Selecione um cartão de crédito').find(
             el => el.tagName === 'SPAN'
         )!;
         fireEvent.click(cardDropdown);

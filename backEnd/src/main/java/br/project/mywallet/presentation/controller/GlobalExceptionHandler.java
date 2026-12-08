@@ -72,6 +72,16 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error");
     }
 
+    @ExceptionHandler(br.project.mywallet.presentation.exception.FinancialAnalysisException.class)
+    public ResponseEntity<ProblemDetail> handleFinancialAnalysis(
+            br.project.mywallet.presentation.exception.FinancialAnalysisException ex) {
+        return problem(switch (ex.getFailure()) {
+            case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+            case TIMEOUT -> HttpStatus.GATEWAY_TIMEOUT;
+            case INVALID_RESPONSE -> HttpStatus.BAD_GATEWAY;
+        }, ex.getMessage());
+    }
+
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<ProblemDetail> handleRuntimeException(RuntimeException ex) {
         logger.error("Internal server error", ex);

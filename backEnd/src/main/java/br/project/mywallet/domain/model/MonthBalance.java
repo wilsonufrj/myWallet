@@ -23,9 +23,9 @@ public record MonthBalance(UUID monthUuid, int year, int month, BigDecimal incom
         BigDecimal debit = totals.debit.add(prior.credit);
         return new MonthBalance(current.getUuid(), period.getYear(), period.getMonthValue(), totals.income,
                 totals.receivedIncome, debit, totals.credit, debit.add(totals.credit).add(totals.investment),
-                totals.investment, totals.income.subtract(debit),
+                totals.investment, totals.income.subtract(debit).subtract(totals.investment),
                 new Forecast(nextPeriod.getYear(), nextPeriod.getMonthValue(),
-                        next.income.subtract(next.debit).subtract(totals.credit)));
+                        next.income.subtract(next.debit).subtract(next.investment).subtract(totals.credit)));
     }
 
     private static Totals totals(Month month) {
@@ -38,7 +38,7 @@ public record MonthBalance(UUID monthUuid, int year, int month, BigDecimal incom
             if (Boolean.TRUE.equals(transaction.getIncome())) {
                 totals.income = totals.income.add(amount);
                 if (paid) totals.receivedIncome = totals.receivedIncome.add(amount);
-            } else {
+            } else if (paid) {
                 if (transaction.getTransactionType() == TransactionType.INVESTMENT) {
                     totals.investment = totals.investment.add(amount);
                 } else if (transaction.getTransactionType() == TransactionType.CREDIT) {

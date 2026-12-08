@@ -1,0 +1,65 @@
+name: mywallet-dev
+
+services:
+  db:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-mywallet_dev}
+      POSTGRES_USER: ${DB_USER:-mywallet_dev}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Execute bash scripts/init-env.sh dev}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - database
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    image: mywallet-backend:dev
+    build:
+      context: ./backEnd
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SERVER_PORT: "8082"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${DB_NAME:-mywallet_dev}
+      SPRING_DATASOURCE_USERNAME: ${DB_USER:-mywallet_dev}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no .env.dev}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      AUTH_ALLOWED_ORIGINS: http://localhost:${FRONTEND_PORT:-3000}
+      MYWALLET_AI_URL: ${MYWALLET_AI_URL:-}
+      MYWALLET_AI_TOKEN: ${MYWALLET_AI_TOKEN:-}
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8082}:8082"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - database
+      - application
+
+  frontend:
+    image: mywallet-frontend:dev
+    build:
+      context: ./frontEnd/mywallet
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - application
+
+volumes:
+  postgres_data:
+
+networks:
+  database:
+  application:

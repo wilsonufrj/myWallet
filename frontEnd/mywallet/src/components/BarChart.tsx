@@ -91,8 +91,8 @@ const BarChart: React.FC<IPropsBarChart> = ({ gastos }) => {
         return (
             <div className="resumo-empty">
                 <span className="resumo-empty-icon"><i className="pi pi-chart-bar" aria-hidden="true" /></span>
-                <h3>Sem gastos registrados</h3>
-                <p>Adicione lançamentos na aba Planilhas para visualizar a evolução diária dos gastos.</p>
+                <h3>Sem gastos pagos</h3>
+                <p>Marque um lançamento como pago na aba Planilhas para visualizar a evolução diária dos gastos.</p>
             </div>
         );
     }

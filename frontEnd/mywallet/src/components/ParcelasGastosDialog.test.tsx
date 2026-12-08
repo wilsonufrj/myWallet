@@ -2,6 +2,7 @@ import React from 'react';
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
+import { MemoryRouter } from 'react-router-dom';
 import { configureStore } from '@reduxjs/toolkit';
 import homeReducer from '../pages/Home/homeSlice';
 import { api } from '../services/api';
@@ -37,10 +38,10 @@ it('permite escolher parcelas ao criar gasto no crédito pelas Planilhas e usa a
     const onClose = jest.fn();
     const store = configureStore({ reducer: { home: homeReducer } });
     render(
-        <Provider store={store}>
+        <Provider store={store}><MemoryRouter>
             <TransacaoGastosDialog transacao={null} dialogState setDialogState={onClose}
                 monthUuid="month-1" cartoes={[card]} onTransactionSaved={onSaved} />
-        </Provider>
+        </MemoryRouter></Provider>
     );
 
     expect(screen.queryByLabelText('Parcelas')).not.toBeInTheDocument();
@@ -48,7 +49,7 @@ it('permite escolher parcelas ao criar gasto no crédito pelas Planilhas e usa a
     fireEvent.click(await screen.findByText('Crédito', { selector: 'span' }));
     expect(screen.getByLabelText('Parcelas')).toHaveValue('1');
     changeNumber(screen.getByLabelText('Parcelas'), '3');
-    fireEvent.click(screen.getByText('Associar a um cartão existente (opcional)', { selector: 'span' }));
+    fireEvent.click(screen.getByText('Selecione um cartão de crédito', { selector: 'span' }));
     fireEvent.click(await screen.findByText('Nubank Principal (Nubank)'));
     fireEvent.change(screen.getByLabelText(/Responsável/), { target: { value: 'Wilson' } });
     fireEvent.change(screen.getByLabelText(/Descrição/), { target: { value: 'Notebook' } });
@@ -62,11 +63,66 @@ it('permite escolher parcelas ao criar gasto no crédito pelas Planilhas e usa a
     expect(onClose).toHaveBeenCalledWith(false);
 });
 
+it('mostra o aviso e o link de cadastro sem cartões somente para gastos no crédito', async () => {
+    const store = configureStore({ reducer: { home: homeReducer } });
+    render(
+        <Provider store={store}><MemoryRouter>
+            <TransacaoGastosDialog transacao={null} dialogState setDialogState={jest.fn()} monthUuid="month-1" />
+        </MemoryRouter></Provider>
+    );
+
+    expect(screen.queryByLabelText('Cartão de crédito')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Cadastrar cartão de crédito' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Débito', { selector: 'span' }));
+    fireEvent.click(await screen.findByText('Crédito', { selector: 'span' }));
+    expect(screen.getByLabelText('Cartão de crédito')).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent('Nenhum cartão de crédito cadastrado.');
+    expect(screen.getByRole('link', { name: 'Cadastrar cartão de crédito' })).toHaveAttribute('href', '/resumo/month-1?aba=cartoes');
+    fireEvent.click(screen.getByText('Crédito', { selector: 'span.p-dropdown-label' }));
+    fireEvent.click(await screen.findByText('Investimento', { selector: 'span' }));
+    expect(screen.queryByLabelText('Cartão de crédito')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Cadastrar cartão de crédito' })).not.toBeInTheDocument();
+});
+
+it('remove o vínculo com o cartão ao mudar o gasto para débito', async () => {
+    const post = jest.spyOn(api, 'post').mockImplementation(async (_url, payload) => ({
+        data: { ...payload as Partial<Transacao>, uuid: 'tx-debit' },
+    }));
+    const store = configureStore({ reducer: { home: homeReducer } });
+    render(
+        <Provider store={store}><MemoryRouter>
+            <TransacaoGastosDialog transacao={null} dialogState setDialogState={jest.fn()}
+                monthUuid="month-1" cartoes={[card]} />
+        </MemoryRouter></Provider>
+    );
+
+    expect(screen.queryByLabelText('Cartão de crédito')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Débito', { selector: 'span' }));
+    fireEvent.click(await screen.findByText('Crédito', { selector: 'span' }));
+    fireEvent.click(screen.getByText('Selecione um cartão de crédito', { selector: 'span' }));
+    fireEvent.click(await screen.findByText('Nubank Principal (Nubank)'));
+    fireEvent.click(screen.getByText('Crédito', { selector: 'span.p-dropdown-label' }));
+    fireEvent.click(await screen.findByText('Débito', { selector: 'span' }));
+    expect(screen.queryByLabelText('Parcelas')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Cartão de crédito')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Banco')).not.toBeDisabled();
+    expect(screen.getByLabelText('Status')).not.toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/Responsável/), { target: { value: 'Wilson' } });
+    fireEvent.change(screen.getByLabelText(/Descrição/), { target: { value: 'Compra no débito' } });
+    changeNumber(screen.getByLabelText(/Valor/), '150');
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar gasto' }));
+
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/api/transaction', expect.objectContaining({
+        creditCardUuid: null, transactionType: 'DEBIT', installments: 1,
+        bank: 'NUBANK', status: 'UNPAID',
+    })));
+});
+
 it('carrega e salva a quantidade de parcelas na edição pelas Planilhas', async () => {
     const put = jest.spyOn(api, 'put').mockResolvedValue({ data: { ...expense, installments: 8 } });
     const store = configureStore({ reducer: { home: homeReducer } });
     render(
-        <Provider store={store}>
+        <Provider store={store}><MemoryRouter>
             <TransacaoGastosDialog dialogState setDialogState={jest.fn()} monthUuid="month-1"
                 cartoes={[card]} transacao={{
                     id: 1, uuid: expense.uuid, data: expense.date, descricao: expense.description,
@@ -74,7 +130,7 @@ it('carrega e salva a quantidade de parcelas na edição pelas Planilhas', async
                     banco: 'Nubank', status: 'Nao_Pago', creditCardUuid: card.uuid,
                     installments: 6, installmentNumber: 2,
                 }} />
-        </Provider>
+        </MemoryRouter></Provider>
     );
 
     expect(screen.getByLabelText('Parcelas')).toHaveValue('6');
@@ -129,14 +185,14 @@ it.each([
     const onClose = jest.fn();
     const store = configureStore({ reducer: { home: homeReducer } });
     render(
-        <Provider store={store}>
+        <Provider store={store}><MemoryRouter>
             <TransacaoGastosDialog dialogState setDialogState={onClose} monthUuid={monthUuid}
                 transacao={{
                     id: 1, uuid, data: expense.date, descricao: expense.description,
                     valor: expense.amount, responsavel: expense.responsiblePerson, tipoGasto: 'Crédito',
                     banco: bank, status: 'Nao_Pago', installments: 6, installmentNumber: 2,
                 }} />
-        </Provider>
+        </MemoryRouter></Provider>
     );
     fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(error);
